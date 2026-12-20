@@ -1,0 +1,32 @@
+class: UserProfile
+table: user_profile
+fields:
+  ### The Serverpod auth user this profile belongs to
+  authUser: module:serverpod_auth_core:AuthUser?, relation(onDelete=Cascade)
+  displayName: String
+  username: String, unique
+  bio: String?
+  college: String?
+  community: String?
+  avatarUrl: String?
+  totalXp: int, default=0
+  level: int, default=1
+  completedCount: int, default=0
+  currentStreak: int, default=0
+  longestStreak: int, default=0
+  lastActivityDate: DateTime?
+  isAdmin: bool, default=false
+  isSuspended: bool, default=false
+  publicAchievementsOptIn: bool, default=true
+  publicProfileOptIn: bool, default=true
+  createdAt: DateTime, default=now
+  updatedAt: DateTime, default=now
+
+indexes:
+  user_profile_auth_user_unique_idx:
+    fields: authUserId
+    unique: true
+  user_profile_total_xp_idx:
+    fields: totalXp
+  user_profile_college_idx:
+    fields: college

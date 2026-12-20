@@ -1,0 +1,14 @@
+class: PublicAchievementDto
+fields:
+  id: int
+  title: String
+  categoryName: String
+  userDisplayName: String
+  avatarUrl: String?
+  xpEarned: int
+  difficulty: ChallengeDifficulty
+  achievedAt: DateTime
+  imageUrl: String?
+  badgeIconName: String
+  isSampleExample: bool, default=false
+  sampleTag: String?

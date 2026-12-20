@@ -1,0 +1,12 @@
+class: Badge
+table: badge
+fields:
+  code: String, unique
+  title: String
+  description: String
+  iconName: String
+  colorHex: String
+  milestoneType: String
+  threshold: int
+  xpBonus: int, default=0
+  isActive: bool, default=true

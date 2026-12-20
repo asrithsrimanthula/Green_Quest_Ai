@@ -1,0 +1,6 @@
+class: ChallengeWithStatusDto
+fields:
+  challenge: Challenge
+  userStatus: SubmissionStatus?
+  userCompleted: bool, default=false
+  userAttempts: int, default=0

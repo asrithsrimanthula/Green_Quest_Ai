@@ -1,0 +1,12 @@
+class: UserBadge
+table: user_badge
+fields:
+  authUserId: UuidValue
+  userProfileId: int, relation(parent=user_profile, onDelete=Cascade)
+  badgeId: int, relation(parent=badge, onDelete=Cascade)
+  earnedAt: DateTime, default=now
+
+indexes:
+  user_badge_unique_idx:
+    fields: userProfileId, badgeId
+    unique: true

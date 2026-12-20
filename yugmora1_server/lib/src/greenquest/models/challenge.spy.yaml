@@ -1,0 +1,31 @@
+class: Challenge
+table: challenge
+fields:
+  slug: String, unique
+  title: String
+  categoryId: int, relation(parent=challenge_category)
+  categoryName: String
+  description: String
+  instructions: String
+  objective: String
+  difficulty: ChallengeDifficulty
+  xpReward: int
+  estimatedMinutes: int
+  requiredEvidence: String
+  guidelines: String
+  frequency: ChallengeFrequency, default=standard
+  sampleImageUrl: String?
+  verificationKeywords: String
+  isActive: bool, default=true
+  isFeatured: bool, default=false
+  completionCount: int, default=0
+  createdAt: DateTime, default=now
+  updatedAt: DateTime, default=now
+
+indexes:
+  challenge_category_idx:
+    fields: categoryId
+  challenge_difficulty_idx:
+    fields: difficulty
+  challenge_active_idx:
+    fields: isActive

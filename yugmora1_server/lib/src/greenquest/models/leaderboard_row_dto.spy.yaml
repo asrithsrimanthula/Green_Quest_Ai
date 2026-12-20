@@ -1,0 +1,12 @@
+class: LeaderboardRowDto
+fields:
+  rank: int
+  userProfileId: int
+  displayName: String
+  username: String
+  college: String?
+  avatarUrl: String?
+  level: int
+  xp: int
+  completedCount: int
+  isCurrentUser: bool, default=false

@@ -1,0 +1,9 @@
+class: AdminOverviewDto
+fields:
+  totalUsers: int
+  totalChallenges: int
+  pendingReviewCount: int
+  flaggedCount: int
+  approvedCount: int
+  rejectedCount: int
+  recentReviews: List<AdminReview>

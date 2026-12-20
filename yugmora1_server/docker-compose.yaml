@@ -1,0 +1,44 @@
+services:
+  # Development services
+  postgres:
+    image: ghcr.io/serverpod/postgres:16
+    ports:
+      - "8090:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: yugmora1
+      POSTGRES_PASSWORD: "Oxd6m71J5CLKxf53TXTtvi3eYXB7_98n"
+    volumes:
+      - yugmora1_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:6.2.6
+    ports:
+      - "8091:6379"
+    command: redis-server --requirepass "8fcvLAaE00LonMMcVwB4v_YmUfJodtN_"
+    environment:
+      - REDIS_REPLICATION_MODE=master
+
+  # Test services
+  postgres_test:
+    image: ghcr.io/serverpod/postgres:16
+    ports:
+      - "9090:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: yugmora1_test
+      POSTGRES_PASSWORD: "DV2bYaBeH_Hohk-jf_KA_s89O8gf9-8b"
+    volumes:
+      - yugmora1_test_data:/var/lib/postgresql/data
+
+  redis_test:
+    image: redis:6.2.6
+    ports:
+      - "9091:6379"
+    command: redis-server --requirepass "9WoWiRhQjbFMlTJnhB4pMW-RJ75gZlid"
+    environment:
+      - REDIS_REPLICATION_MODE=master
+
+volumes:
+  yugmora1_data:
+  yugmora1_test_data:

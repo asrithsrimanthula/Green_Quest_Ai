@@ -1,0 +1,14 @@
+class: UserStreak
+table: user_streak
+fields:
+  userProfileId: int, relation(parent=user_profile, onDelete=Cascade)
+  currentStreak: int, default=0
+  longestStreak: int, default=0
+  lastQualifiedDate: DateTime?
+  streakFreezeCount: int, default=0
+  updatedAt: DateTime, default=now
+
+indexes:
+  user_streak_profile_unique_idx:
+    fields: userProfileId
+    unique: true

@@ -1,0 +1,6 @@
+enum: ChallengeDifficulty
+values:
+  - easy
+  - medium
+  - hard
+  - expert

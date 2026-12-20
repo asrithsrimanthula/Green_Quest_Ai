@@ -1,0 +1,5 @@
+class: UploadInitDto
+fields:
+  uploadDescription: String
+  storagePath: String
+  contentType: String

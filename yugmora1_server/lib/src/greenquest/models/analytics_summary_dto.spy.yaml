@@ -1,0 +1,14 @@
+class: AnalyticsSummaryDto
+fields:
+  totalApprovedActivities: int
+  totalParticipatingUsers: int
+  totalSubmissions: int
+  totalChallenges: int
+  overallCompletionRate: double
+  categoryStats: List<CategoryStatDto>
+  popularChallenges: List<Challenge>
+  weeklyTrend: List<TimeSeriesPointDto>
+  monthlyTrend: List<TimeSeriesPointDto>
+  collegeStats: List<CollegeStatDto>
+  communityStats: List<CollegeStatDto>
+  methodologyNote: String

@@ -1,0 +1,5 @@
+enum: ChallengeFrequency
+values:
+  - standard
+  - weekly
+  - monthly

@@ -1,0 +1,14 @@
+class: DashboardSummaryDto
+fields:
+  profile: UserProfile
+  pendingCount: int
+  xpForNextLevel: int
+  levelProgressRatio: double
+  currentRank: int
+  earnedBadges: List<BadgeProgressDto>
+  recentSubmissions: List<SubmissionDetailDto>
+  recentTransactions: List<XPTransaction>
+  recommendedChallenges: List<ChallengeWithStatusDto>
+  weeklyChallenges: List<ChallengeWithStatusDto>
+  monthlyChallenges: List<ChallengeWithStatusDto>
+  leaderboardPreview: List<LeaderboardRowDto>

@@ -1,0 +1,12 @@
+class: Friendship
+table: friendship
+fields:
+  requesterProfileId: int, relation(parent=user_profile, onDelete=Cascade)
+  addresseeProfileId: int, relation(parent=user_profile, onDelete=Cascade)
+  status: String, default='accepted'
+  createdAt: DateTime, default=now
+
+indexes:
+  friendship_unique_pair_idx:
+    fields: requesterProfileId, addresseeProfileId
+    unique: true

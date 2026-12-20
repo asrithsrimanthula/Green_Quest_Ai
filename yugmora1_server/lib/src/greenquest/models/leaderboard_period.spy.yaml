@@ -1,0 +1,5 @@
+enum: LeaderboardPeriod
+values:
+  - weekly
+  - monthly
+  - allTime

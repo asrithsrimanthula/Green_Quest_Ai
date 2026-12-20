@@ -1,0 +1,11 @@
+enum: AdminActionType
+values:
+  - approveSubmission
+  - rejectSubmission
+  - createChallenge
+  - updateChallenge
+  - deleteChallenge
+  - createBadge
+  - updateUserRole
+  - suspendUser
+  - reinstateUser

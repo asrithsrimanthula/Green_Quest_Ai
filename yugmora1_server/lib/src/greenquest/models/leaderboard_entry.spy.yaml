@@ -1,0 +1,16 @@
+class: LeaderboardEntry
+table: leaderboard_entry
+fields:
+  userProfileId: int, relation(parent=user_profile, onDelete=Cascade)
+  period: LeaderboardPeriod
+  periodKey: String
+  xp: int, default=0
+  completedCount: int, default=0
+  updatedAt: DateTime, default=now
+
+indexes:
+  leaderboard_entry_unique_idx:
+    fields: userProfileId, period, periodKey
+    unique: true
+  leaderboard_entry_rank_idx:
+    fields: period, periodKey, xp

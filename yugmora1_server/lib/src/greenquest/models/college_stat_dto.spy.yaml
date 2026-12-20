@@ -1,0 +1,6 @@
+class: CollegeStatDto
+fields:
+  name: String
+  participants: int
+  approvedCount: int
+  totalXp: int

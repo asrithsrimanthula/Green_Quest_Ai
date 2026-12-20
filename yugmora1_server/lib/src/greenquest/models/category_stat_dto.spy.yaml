@@ -1,0 +1,6 @@
+class: CategoryStatDto
+fields:
+  categoryName: String
+  colorHex: String
+  approvedCount: int
+  challengeCount: int

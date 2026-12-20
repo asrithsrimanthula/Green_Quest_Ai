@@ -1,0 +1,7 @@
+enum: SubmissionStatus
+values:
+  - pending
+  - aiVerified
+  - approved
+  - rejected
+  - needsManualReview

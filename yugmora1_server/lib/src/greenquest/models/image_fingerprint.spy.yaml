@@ -1,0 +1,19 @@
+class: ImageFingerprint
+table: image_fingerprint
+fields:
+  submissionId: int, relation(parent=submission, onDelete=Cascade)
+  authUserId: UuidValue
+  challengeId: int
+  sha256Hash: String
+  perceptualHash: String
+  colorHistogram: String?
+  createdAt: DateTime, default=now
+
+indexes:
+  image_fingerprint_submission_unique_idx:
+    fields: submissionId
+    unique: true
+  image_fingerprint_sha256_idx:
+    fields: sha256Hash
+  image_fingerprint_phash_idx:
+    fields: perceptualHash

@@ -1,0 +1,4 @@
+exception: GreenQuestException
+fields:
+  code: String
+  message: String

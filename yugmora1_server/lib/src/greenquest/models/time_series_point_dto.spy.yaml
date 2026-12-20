@@ -1,0 +1,4 @@
+class: TimeSeriesPointDto
+fields:
+  label: String
+  count: int

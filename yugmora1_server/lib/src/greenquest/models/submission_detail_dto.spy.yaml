@@ -1,0 +1,10 @@
+class: SubmissionDetailDto
+fields:
+  submission: Submission
+  challengeTitle: String
+  challengeDifficulty: ChallengeDifficulty
+  challengeCategory: String
+  challengeXp: int
+  userDisplayName: String
+  userUsername: String
+  verification: AIVerificationResult?

@@ -1,0 +1,7 @@
+class: BadgeProgressDto
+fields:
+  badge: Badge
+  earned: bool
+  earnedAt: DateTime?
+  currentValue: int
+  targetValue: int

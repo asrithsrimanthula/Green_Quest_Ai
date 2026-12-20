@@ -1,0 +1,10 @@
+class: SubmissionResultDto
+fields:
+  submission: Submission
+  verification: AIVerificationResult?
+  xpAwardedNow: int, default=0
+  newTotalXp: int, default=0
+  newLevel: int, default=1
+  newStreak: int, default=0
+  unlockedBadges: List<Badge>
+  message: String

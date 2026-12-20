@@ -1,0 +1,31 @@
+class: Submission
+table: submission
+fields:
+  authUserId: UuidValue
+  userProfileId: int, relation(parent=user_profile, onDelete=Cascade)
+  challengeId: int, relation(parent=challenge)
+  imageStoragePath: String
+  imageUrl: String?
+  description: String?
+  locationLabel: String?
+  status: SubmissionStatus, default=pending
+  xpAwarded: int, default=0
+  rewardedAt: DateTime?
+  isPublicConsent: bool, default=false
+  aiConfidence: double?
+  aiReason: String?
+  isFlaggedDuplicate: bool, default=false
+  isFlaggedSimilar: bool, default=false
+  submittedAt: DateTime, default=now
+  reviewedAt: DateTime?
+  reviewerNote: String?
+
+indexes:
+  submission_auth_user_idx:
+    fields: authUserId
+  submission_challenge_idx:
+    fields: challengeId
+  submission_status_idx:
+    fields: status
+  submission_submitted_at_idx:
+    fields: submittedAt

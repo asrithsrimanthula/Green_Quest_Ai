@@ -1,0 +1,21 @@
+class: AIVerificationResult
+table: ai_verification_result
+fields:
+  submissionId: int, relation(parent=submission, onDelete=Cascade)
+  sha256Hash: String
+  perceptualHash: String
+  exactDuplicateFound: bool, default=false
+  similarImageFound: bool, default=false
+  similarSubmissionId: int?
+  similarityScore: double, default=0.0
+  activityRelevanceScore: double, default=0.0
+  matchedLabels: String
+  decision: String
+  reason: String
+  modelVersion: String
+  analyzedAt: DateTime, default=now
+
+indexes:
+  ai_verification_submission_unique_idx:
+    fields: submissionId
+    unique: true

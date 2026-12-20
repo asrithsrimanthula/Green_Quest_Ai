@@ -1,0 +1,53 @@
+emailIdp:
+  - startOtpLogin:
+  - verifyOtpLoginCode:
+  - finishOtpLogin:
+  - finishOtpRegistration:
+  - login:
+  - startRegistration:
+  - verifyRegistrationCode:
+  - finishRegistration:
+  - startPasswordReset:
+  - verifyPasswordResetCode:
+  - finishPasswordReset:
+  - hasAccount:
+jwtRefresh:
+  - refreshAccessToken:
+admin:
+  - getOverview:
+  - listSubmissions:
+  - reviewSubmission:
+  - listUsers:
+  - setUserAdmin:
+  - setUserSuspended:
+  - saveChallenge:
+  - deleteChallenge:
+  - listBadges:
+  - createBadge:
+analytics:
+  - getSummary:
+challenge:
+  - listCategories:
+  - listChallenges:
+  - getChallenge:
+gamification:
+  - getDashboard:
+  - getLeaderboard:
+  - leaderboardUpdates:
+  - getProfile:
+  - updateProfile:
+  - addFriendByUsername:
+gqAuth:
+  - register:
+  - login:
+publicShowcase:
+  - getApprovedAchievements:
+  - getPublicLeaderboardPreview:
+  - getPublicStats:
+submission:
+  - createEvidenceUpload:
+  - submitEvidence:
+  - mySubmissions:
+  - getEvidenceDataUri:
+greeting:
+  - hello:

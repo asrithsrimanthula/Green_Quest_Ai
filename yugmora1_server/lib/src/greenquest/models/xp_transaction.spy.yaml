@@ -1,0 +1,20 @@
+class: XPTransaction
+table: xp_transaction
+fields:
+  authUserId: UuidValue
+  userProfileId: int, relation(parent=user_profile, onDelete=Cascade)
+  submissionId: int?
+  amount: int
+  reason: String
+  transactionKey: String, unique
+  createdAt: DateTime, default=now
+
+indexes:
+  xp_tx_auth_user_idx:
+    fields: authUserId
+  xp_tx_submission_unique_idx:
+    fields: submissionId
+    unique: true
+    nulls_distinct: true
+  xp_tx_created_at_idx:
+    fields: createdAt

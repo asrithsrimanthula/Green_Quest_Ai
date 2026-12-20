@@ -1,0 +1,9 @@
+class: ChallengeCategory
+table: challenge_category
+fields:
+  slug: String, unique
+  name: String
+  description: String
+  iconName: String
+  colorHex: String
+  sortOrder: int, default=0

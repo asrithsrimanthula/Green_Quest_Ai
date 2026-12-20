@@ -1,0 +1,11 @@
+class: ProfileOverviewDto
+fields:
+  profile: UserProfile
+  currentRank: int
+  xpForNextLevel: int
+  levelProgressRatio: double
+  badges: List<BadgeProgressDto>
+  approvedGallery: List<SubmissionDetailDto>
+  recentTransactions: List<XPTransaction>
+  friendCount: int
+  isSelf: bool, default=false
