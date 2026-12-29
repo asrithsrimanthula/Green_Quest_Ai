@@ -6,6 +6,7 @@ import 'package:yugmora1_client/yugmora1_client.dart';
 
 import '../client.dart';
 import '../theme/gq_theme.dart';
+import '../widgets/gq_motion.dart';
 import '../widgets/gq_widgets.dart';
 
 class LeaderboardScreen extends StatefulWidget {
@@ -275,10 +276,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 ),
               const SizedBox(height: 22),
               if (_loading)
-                const Padding(
-                  padding: EdgeInsets.all(48),
-                  child: Center(child: CircularProgressIndicator()),
-                )
+                const GqPageSkeleton(cardCount: 5)
               else if (_error != null)
                 EmptyStateView(
                   icon: Icons.error_outline_rounded,
@@ -301,11 +299,50 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final wide = constraints.maxWidth >= 680;
+                      if (wide && top3.length == 3) {
+                        // Classic stepped Olympic podium: #2 left, #1 center elevated, #3 right
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: GqStaggeredItem(
+                                index: 1,
+                                child: _PodiumCard(row: top3[1]),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: GqStaggeredItem(
+                                index: 0,
+                                child: _PodiumCard(
+                                  row: top3[0],
+                                  elevated: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: GqStaggeredItem(
+                                index: 2,
+                                child: _PodiumCard(row: top3[2]),
+                              ),
+                            ),
+                          ],
+                        );
+                      }
                       final cards = [
-                        for (final r in top3) _PodiumCard(row: r),
+                        for (var i = 0; i < top3.length; i++)
+                          GqStaggeredItem(
+                            index: i,
+                            child: _PodiumCard(
+                              row: top3[i],
+                              elevated: top3[i].rank == 1,
+                            ),
+                          ),
                       ];
                       if (wide) {
                         return Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             for (var i = 0; i < cards.length; i++) ...[
                               Expanded(child: cards[i]),
@@ -332,7 +369,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   child: Column(
                     children: [
                       for (var i = 0; i < _rows.length; i++) ...[
-                        _LeaderboardRowTile(row: _rows[i]),
+                        GqStaggeredItem(
+                          index: i,
+                          stepMs: 35,
+                          offsetY: 10,
+                          child: _LeaderboardRowTile(row: _rows[i]),
+                        ),
                         if (i < _rows.length - 1)
                           const Divider(height: 1, indent: 16, endIndent: 16),
                       ],
@@ -350,24 +392,46 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
 class _PodiumCard extends StatelessWidget {
   final LeaderboardRowDto row;
-  const _PodiumCard({required this.row});
+  final bool elevated;
+  const _PodiumCard({required this.row, this.elevated = false});
 
   @override
   Widget build(BuildContext context) {
+    final isFirst = row.rank == 1;
     final accent = switch (row.rank) {
       1 => GqColors.amber,
       2 => const Color(0xFF64748B),
       _ => GqColors.orange,
     };
-    return GqSurfaceCard(
-      color: row.rank == 1 ? GqColors.amberBg : GqColors.surface,
+    final card = GqSurfaceCard(
+      color: isFirst ? const Color(0xFFFFF8DC) : null,
+      enableTilt3D: true,
+      enableSheen: true,
+      enableFloat: isFirst,
+      padding: EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: elevated ? 28 : 20,
+      ),
       border: Border.all(
-        color: row.rank == 1
-            ? GqColors.amber.withValues(alpha: 0.45)
-            : GqColors.border,
+        color: isFirst
+            ? GqColors.amber.withValues(alpha: 0.55)
+            : Colors.white.withValues(alpha: 0.88),
+        width: isFirst ? 1.5 : 1.3,
       ),
       child: Column(
         children: [
+          if (isFirst)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 6),
+              child: GqAmbientIcon(
+                amplitude: 3.5,
+                child: Icon(
+                  Icons.emoji_events_rounded,
+                  color: GqColors.amber,
+                  size: 28,
+                ),
+              ),
+            ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             decoration: BoxDecoration(
@@ -384,7 +448,11 @@ class _PodiumCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          UserAvatar(displayName: row.displayName, size: 52),
+          UserAvatar(
+            displayName: row.displayName,
+            avatarUrl: row.avatarUrl,
+            size: elevated ? 64 : 52,
+          ),
           const SizedBox(height: 10),
           Text(
             row.displayName,
@@ -399,9 +467,45 @@ class _PodiumCard extends StatelessWidget {
             style: const TextStyle(fontSize: 12, color: GqColors.inkSubtle),
           ),
           const SizedBox(height: 10),
-          XpPill(xp: row.xp),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: isFirst ? Colors.white : GqColors.mintWash,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: isFirst
+                    ? GqColors.amber.withValues(alpha: 0.4)
+                    : GqColors.mintBorder,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.bolt_rounded,
+                  size: 14,
+                  color: isFirst ? GqColors.amber : GqColors.emeraldBright,
+                ),
+                const SizedBox(width: 2),
+                GqAnimatedValueText(
+                  '${row.xp} XP',
+                  style: GqTheme.mono(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: isFirst ? GqColors.amber : GqColors.forestMid,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
+    );
+    return GqGlowHighlight(
+      enabled: isFirst,
+      glowColor: GqColors.amber,
+      borderRadius: 22,
+      child: card,
     );
   }
 }
@@ -412,10 +516,14 @@ class _LeaderboardRowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
       color: row.isCurrentUser
-          ? GqColors.mintWash.withValues(alpha: 0.7)
-          : null,
+          ? GqColors.mintWash.withValues(alpha: 0.65)
+          : Colors.transparent,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
       child: Row(
         children: [
@@ -430,7 +538,11 @@ class _LeaderboardRowTile extends StatelessWidget {
               ),
             ),
           ),
-          UserAvatar(displayName: row.displayName, size: 36),
+          UserAvatar(
+            displayName: row.displayName,
+            avatarUrl: row.avatarUrl,
+            size: 36,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

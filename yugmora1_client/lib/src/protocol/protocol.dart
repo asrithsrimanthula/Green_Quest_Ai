@@ -203,6 +203,8 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_imr1v1i2.ChallengeWithStatusDto>>,
           _isc.getType<List<_iz192mwa.LeaderboardRowDto>>,
           _isc.getType<List<_ier4hx0o.PublicAchievementDto>>,
+          _isc.getType<List<int>>,
+          _isc.getType<Map<String, bool>>,
           _isc.getType<Map<String, int>>,
         ],
         modules: const [
@@ -628,6 +630,15 @@ class Protocol extends _isc.SerializationManager
       return (data as List)
               .map((e) => deserialize<_ier4hx0o.PublicAchievementDto>(e))
               .toList()
+          as T;
+    }
+    if (t == List<int>) {
+      return (data as List).map((e) => deserialize<int>(e)).toList() as T;
+    }
+    if (t == Map<String, bool>) {
+      return (data as Map).map(
+            (k, v) => MapEntry(deserialize<String>(k), deserialize<bool>(v)),
+          )
           as T;
     }
     if (t == Map<String, int>) {

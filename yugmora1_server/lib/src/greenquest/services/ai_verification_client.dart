@@ -162,21 +162,31 @@ class AIVerificationClient {
     String decision;
     String reason;
 
+    final expectedCues = challenge.verificationKeywords
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .take(5)
+        .join(', ');
+    final challengeRef = expectedCues.isEmpty
+        ? '"${challenge.title}" (${challenge.categoryName})'
+        : '"${challenge.title}" (${challenge.categoryName}; expected cues: $expectedCues)';
+
     if (exactDup) {
       decision = 'rejected';
       final isSameUser = exactMatch.authUserId == authUserId;
       reason = isSameUser
-          ? 'Exact duplicate detected (SHA-256 matches your earlier submission #${exactMatch.submissionId}). Please upload a new photograph of your completed activity.'
-          : 'Exact duplicate file detected (SHA-256 matches submission #${exactMatch.submissionId}). Flagged to prevent duplicate XP rewards.';
+          ? 'Exact duplicate detected for $challengeRef (SHA-256 matches your earlier submission #${exactMatch.submissionId}). Please upload a new photograph of your completed activity.'
+          : 'Exact duplicate file detected for $challengeRef (SHA-256 matches submission #${exactMatch.submissionId}). Flagged to prevent duplicate XP rewards.';
     } else if (similarFlag) {
       decision = 'needsManualReview';
       final pct = (bestSimilarity * 100).round();
       reason =
-          'Visually similar image signal ($pct% match with submission #$similarSubmissionId). Different users may legitimately photograph the same public event, so this submission is queued for manual review rather than auto-rejected.';
+          'Visually similar image signal ($pct% match with submission #$similarSubmissionId) for $challengeRef. Different users may legitimately photograph the same public event, so this submission is queued for manual review rather than auto-rejected.';
     } else if (!aiServiceAvailable) {
       decision = 'needsManualReview';
       reason =
-          'No exact SHA-256 duplicate found. Automated visual verification service is currently offline, so this submission is queued for administrator review. Remember: photos are supporting signals and do not alone prove activity completion.';
+          'No exact SHA-256 duplicate found for $challengeRef. Automated visual verification service is currently offline, so this submission is queued for administrator review. Remember: photos are supporting signals and do not alone prove activity completion.';
     } else if (relevanceScore >= 0.65) {
       decision = 'approved';
       final pct = (relevanceScore * 100).round();
@@ -184,12 +194,12 @@ class AIVerificationClient {
           ? 'category visual cues'
           : matchedLabels.join(', ');
       reason =
-          'Visual relevance score $pct% matched supporting signals ($labelHint). No exact or near-duplicate image detected. Auto-approved for XP; administrators may still audit submissions.';
+          'Visual relevance score $pct% for $challengeRef matched supporting signals ($labelHint). No exact or near-duplicate image detected. Auto-approved for XP; administrators may still audit submissions.';
     } else {
       decision = 'needsManualReview';
       final pct = (relevanceScore * 100).round();
       reason =
-          'Visual relevance score ($pct%) is below the automatic approval threshold for "${challenge.categoryName}". Queued for manual review with no penalty.';
+          'Visual relevance score ($pct%) is below the automatic approval threshold for $challengeRef. Please ensure your photo clearly shows the required evidence (${challenge.requiredEvidence}). Queued for manual review with no penalty.';
     }
 
     return AIVerificationOutput(

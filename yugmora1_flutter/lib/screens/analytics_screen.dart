@@ -6,6 +6,7 @@ import 'package:yugmora1_client/yugmora1_client.dart';
 
 import '../client.dart';
 import '../theme/gq_theme.dart';
+import '../widgets/gq_motion.dart';
 import '../widgets/gq_widgets.dart';
 
 class AnalyticsScreen extends StatefulWidget {
@@ -49,7 +50,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const GqPageSkeleton(cardCount: 4);
     if (_error != null || _data == null) {
       return Center(
         child: Padding(
@@ -183,6 +184,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                   children: [
                     Expanded(
                       child: GqSurfaceCard(
+                        enableSheen: true,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -202,6 +204,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     const SizedBox(width: 20),
                     Expanded(
                       child: GqSurfaceCard(
+                        enableSheen: true,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -290,18 +293,17 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                               ],
                             ),
                             const SizedBox(height: 6),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(999),
-                              child: LinearProgressIndicator(
-                                value: cat.approvedCount == 0
-                                    ? 0.02
-                                    : cat.approvedCount / maxCat,
-                                minHeight: 8,
-                                backgroundColor: GqColors.surfaceAlt,
-                                valueColor: AlwaysStoppedAnimation(
-                                  GqColors.fromHex(cat.colorHex),
+                            GqAnimatedProgressBar(
+                              value: cat.approvedCount == 0
+                                  ? 0.02
+                                  : cat.approvedCount / maxCat,
+                              height: 9,
+                              gradientColors: [
+                                GqColors.fromHex(cat.colorHex).withValues(
+                                  alpha: 0.72,
                                 ),
-                              ),
+                                GqColors.fromHex(cat.colorHex),
+                              ],
                             ),
                           ],
                         ),

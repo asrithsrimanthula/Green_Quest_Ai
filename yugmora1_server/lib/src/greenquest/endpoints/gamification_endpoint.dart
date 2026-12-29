@@ -398,6 +398,184 @@ class GamificationEndpoint extends Endpoint {
     );
   }
 
+  static const Set<String> _avatarExtensions = {
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+  };
+
+  static const Set<String> _avatarContentTypes = {
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+  };
+
+  static const int _maxAvatarBytes = 4 * 1024 * 1024; // 4 MB
+
+  /// Issues a user-scoped Serverpod Cloud Storage upload description for a
+  /// profile display picture (DP).
+  Future<UploadInitDto> createAvatarUpload(
+    Session session, {
+    required String fileName,
+    required String contentType,
+  }) async {
+    final authUserId = ProfileService.requireAuthUserId(session);
+    await ProfileService.ensureProfile(session, authUserId);
+
+    final normalizedType = contentType.trim().toLowerCase();
+    if (!_avatarContentTypes.contains(normalizedType)) {
+      throw GreenQuestException(
+        code: 'invalid_file_type',
+        message: 'Please choose a JPEG, PNG, or WebP profile picture.',
+      );
+    }
+
+    final ext = _safeAvatarExtension(fileName, normalizedType);
+    final token = const Uuid().v4();
+    final storagePath = 'avatars/${authUserId.uuid}/$token.$ext';
+
+    final description = await session.storage.createUploadDescription(
+      storageId: 'private',
+      path: storagePath,
+    );
+
+    return UploadInitDto(
+      uploadDescription: description,
+      storagePath: storagePath,
+      contentType: normalizedType,
+    );
+  }
+
+  /// Finalizes an uploaded profile picture (DP) and updates `profile.avatarUrl`.
+  Future<UserProfile> setAvatar(
+    Session session, {
+    required String storagePath,
+  }) async {
+    final authUserId = ProfileService.requireAuthUserId(session);
+    final profile = await ProfileService.ensureProfile(session, authUserId);
+
+    final expectedPrefix = 'avatars/${authUserId.uuid}/';
+    if (!storagePath.startsWith(expectedPrefix) || storagePath.contains('..')) {
+      throw GreenQuestException(
+        code: 'invalid_path',
+        message: 'Invalid profile picture upload reference.',
+      );
+    }
+
+    final verifiedUpload = await session.storage.verifyUpload(
+      storageId: 'private',
+      path: storagePath,
+    );
+    if (!verifiedUpload) {
+      final exists = await session.storage.fileExists(
+        storageId: 'private',
+        path: storagePath,
+      );
+      if (!exists) {
+        throw GreenQuestException(
+          code: 'upload_incomplete',
+          message:
+              'Profile picture upload could not be verified. Please retry.',
+        );
+      }
+    }
+
+    final byteData = await session.storage.retrieveFile(
+      storageId: 'private',
+      path: storagePath,
+    );
+    if (byteData.lengthInBytes == 0) {
+      throw GreenQuestException(
+        code: 'empty_file',
+        message: 'The selected image file appears to be empty.',
+      );
+    }
+    if (byteData.lengthInBytes > _maxAvatarBytes) {
+      try {
+        await session.storage.deleteFile(
+          storageId: 'private',
+          path: storagePath,
+        );
+      } catch (_) {}
+      throw GreenQuestException(
+        code: 'file_too_large',
+        message: 'Profile picture must be smaller than 4 MB.',
+      );
+    }
+
+    final previousUrl = profile.avatarUrl;
+    final newUrl = '/gq-media?path=${Uri.encodeQueryComponent(storagePath)}';
+    final updated = await UserProfile.db.updateRow(
+      session,
+      profile.copyWith(
+        avatarUrl: newUrl,
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+
+    await _deletePreviousAvatar(session, previousUrl, expectedPrefix);
+    return updated;
+  }
+
+  /// Removes the caller's profile picture (DP) and restores initials.
+  Future<UserProfile> removeAvatar(Session session) async {
+    final authUserId = ProfileService.requireAuthUserId(session);
+    final profile = await ProfileService.ensureProfile(session, authUserId);
+    final expectedPrefix = 'avatars/${authUserId.uuid}/';
+    final previousUrl = profile.avatarUrl;
+
+    final updated = await UserProfile.db.updateRow(
+      session,
+      profile.copyWith(
+        avatarUrl: null,
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+
+    await _deletePreviousAvatar(session, previousUrl, expectedPrefix);
+    return updated;
+  }
+
+  Future<void> _deletePreviousAvatar(
+    Session session,
+    String? previousUrl,
+    String expectedPrefix,
+  ) async {
+    if (previousUrl == null || !previousUrl.startsWith('/gq-media?')) return;
+    try {
+      final uri = Uri.parse('http://localhost$previousUrl');
+      final oldPath = uri.queryParameters['path']?.trim() ?? '';
+      if (oldPath.startsWith(expectedPrefix) && !oldPath.contains('..')) {
+        await session.storage.deleteFile(
+          storageId: 'private',
+          path: oldPath,
+        );
+      }
+    } catch (_) {
+      // Best-effort cleanup only.
+    }
+  }
+
+  static String _safeAvatarExtension(String fileName, String contentType) {
+    final dot = fileName.lastIndexOf('.');
+    if (dot != -1 && dot < fileName.length - 1) {
+      final candidate = fileName.substring(dot + 1).toLowerCase();
+      if (_avatarExtensions.contains(candidate)) {
+        return candidate == 'jpeg' ? 'jpg' : candidate;
+      }
+    }
+    switch (contentType) {
+      case 'image/png':
+        return 'png';
+      case 'image/webp':
+        return 'webp';
+      default:
+        return 'jpg';
+    }
+  }
+
   /// Adds another user by username to the caller's friends leaderboard.
   Future<bool> addFriendByUsername(Session session, String username) async {
     final authUserId = ProfileService.requireAuthUserId(session);

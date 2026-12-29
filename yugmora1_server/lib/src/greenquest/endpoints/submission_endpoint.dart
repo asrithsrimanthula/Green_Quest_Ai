@@ -5,6 +5,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../../generated/protocol.dart';
 import '../services/ai_verification_client.dart';
+import '../services/challenge_registration_service.dart';
 import '../services/gamification_service.dart';
 import '../services/profile_service.dart';
 
@@ -37,13 +38,26 @@ class SubmissionEndpoint extends Endpoint {
     required String contentType,
   }) async {
     final authUserId = ProfileService.requireAuthUserId(session);
-    await ProfileService.ensureProfile(session, authUserId);
+    final profile = await ProfileService.ensureProfile(session, authUserId);
 
     final challenge = await Challenge.db.findById(session, challengeId);
     if (challenge == null || !challenge.isActive) {
       throw GreenQuestException(
         code: 'challenge_not_found',
         message: 'Selected challenge is unavailable.',
+      );
+    }
+
+    final registered = await ChallengeRegistrationService.isRegistered(
+      session,
+      profile.id!,
+      challengeId,
+    );
+    if (!registered) {
+      throw GreenQuestException(
+        code: 'not_registered',
+        message:
+            'Please apply/register for "${challenge.title}" before uploading evidence.',
       );
     }
 
@@ -98,6 +112,19 @@ class SubmissionEndpoint extends Endpoint {
       throw GreenQuestException(
         code: 'challenge_not_found',
         message: 'Selected challenge is unavailable.',
+      );
+    }
+
+    final registered = await ChallengeRegistrationService.isRegistered(
+      session,
+      profile.id!,
+      challengeId,
+    );
+    if (!registered) {
+      throw GreenQuestException(
+        code: 'not_registered',
+        message:
+            'Please apply/register for "${challenge.title}" before submitting evidence.',
       );
     }
 

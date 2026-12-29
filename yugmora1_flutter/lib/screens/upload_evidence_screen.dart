@@ -7,6 +7,7 @@ import 'package:yugmora1_client/yugmora1_client.dart';
 import '../client.dart';
 import '../theme/gq_theme.dart';
 import '../utils/web_image_picker.dart';
+import '../widgets/gq_motion.dart';
 import '../widgets/gq_widgets.dart';
 
 /// Dedicated "Upload Evidence & AI Duplicate Check" portal where users can:
@@ -42,10 +43,12 @@ class _UploadEvidenceScreenState extends State<UploadEvidenceScreen> {
 
   List<ChallengeWithStatusDto> _challenges = [];
   List<SubmissionDetailDto> _mySubmissions = [];
+  Set<int> _registeredIds = {};
   int? _selectedChallengeId;
   PickedImageFile? _picked;
   bool _publicConsent = true;
   bool _loading = true;
+  bool _registering = false;
   bool _submitting = false;
   String? _error;
   SubmissionResultDto? _lastResult;
@@ -84,13 +87,16 @@ class _UploadEvidenceScreenState extends State<UploadEvidenceScreen> {
     try {
       final challenges = await client.challenge.listChallenges();
       List<SubmissionDetailDto> subs = [];
+      Set<int> regIds = {};
       if (widget.isAuthenticated) {
         subs = await client.submission.mySubmissions(limit: 20);
+        regIds = (await client.challenge.myRegisteredChallengeIds()).toSet();
       }
       if (!mounted) return;
       setState(() {
         _challenges = challenges;
         _mySubmissions = subs;
+        _registeredIds = regIds;
         if (_selectedChallengeId == null ||
             !_challenges.any((c) => c.challenge.id == _selectedChallengeId)) {
           _selectedChallengeId = _challenges.isNotEmpty
@@ -121,6 +127,91 @@ class _UploadEvidenceScreenState extends State<UploadEvidenceScreen> {
     });
   }
 
+  bool _isItemRegistered(ChallengeWithStatusDto item) {
+    final id = item.challenge.id;
+    return (id != null && _registeredIds.contains(id)) ||
+        item.userCompleted ||
+        item.userAttempts > 0;
+  }
+
+  ChallengeWithStatusDto? get _selectedItem {
+    for (final c in _challenges) {
+      if (c.challenge.id == _selectedChallengeId) return c;
+    }
+    return null;
+  }
+
+  bool get _isSelectedRegistered {
+    final item = _selectedItem;
+    if (item == null) return false;
+    return _isItemRegistered(item);
+  }
+
+  Future<void> _registerForSelectedChallenge() async {
+    if (!widget.isAuthenticated) {
+      widget.onRequireLogin();
+      return;
+    }
+    final item = _selectedItem;
+    final challengeId = item?.challenge.id;
+    if (item == null || challengeId == null || _registering) return;
+
+    setState(() {
+      _registering = true;
+      _error = null;
+    });
+    try {
+      await client.challenge.registerForChallenge(challengeId);
+      if (!mounted) return;
+      setState(() {
+        _registeredIds = {..._registeredIds, challengeId};
+        _registering = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Applied for "${item.challenge.title}"! Complete the task and upload your evidence photo.',
+          ),
+          backgroundColor: GqColors.emerald,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is GreenQuestException ? e.message : '$e';
+        _registering = false;
+      });
+    }
+  }
+
+  Future<void> _withdrawFromSelectedChallenge() async {
+    final item = _selectedItem;
+    final challengeId = item?.challenge.id;
+    if (item == null || challengeId == null || _registering || _submitting) {
+      return;
+    }
+    setState(() {
+      _registering = true;
+      _error = null;
+    });
+    try {
+      await client.challenge.unregisterFromChallenge(challengeId);
+      if (!mounted) return;
+      final updated = {..._registeredIds}..remove(challengeId);
+      setState(() {
+        _registeredIds = updated;
+        _picked = null;
+        _registering = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is GreenQuestException ? e.message : '$e';
+        _registering = false;
+      });
+    }
+  }
+
   Future<void> _uploadAndVerify() async {
     if (!widget.isAuthenticated) {
       widget.onRequireLogin();
@@ -129,6 +220,13 @@ class _UploadEvidenceScreenState extends State<UploadEvidenceScreen> {
     final challengeId = _selectedChallengeId;
     if (challengeId == null) {
       setState(() => _error = 'Please select an environmental challenge.');
+      return;
+    }
+    if (!_isSelectedRegistered) {
+      setState(
+        () => _error =
+            'Please apply/register for this challenge before uploading evidence.',
+      );
       return;
     }
     if (_picked == null) {
@@ -221,29 +319,26 @@ class _UploadEvidenceScreenState extends State<UploadEvidenceScreen> {
                 runSpacing: 10,
                 children: const [
                   _PipelinePill(
-                    Icons.fingerprint_rounded,
-                    'SHA-256 Exact Duplicate Check',
+                    Icons.touch_app_rounded,
+                    '1. Select Challenge',
                   ),
                   _PipelinePill(
-                    Icons.image_search_rounded,
-                    '64-bit dHash & Visual Similarity',
+                    Icons.how_to_reg_rounded,
+                    '2. Apply / Register',
+                  ),
+                  _PipelinePill(
+                    Icons.fingerprint_rounded,
+                    '3. Upload & Duplicate Check',
                   ),
                   _PipelinePill(
                     Icons.auto_awesome_rounded,
-                    'Category Relevance Verification',
-                  ),
-                  _PipelinePill(
-                    Icons.bolt_rounded,
-                    'Server-Verified XP & Badges',
+                    '4. Challenge Relevance & XP',
                   ),
                 ],
               ),
               const SizedBox(height: 22),
               if (_loading)
-                const Padding(
-                  padding: EdgeInsets.all(48),
-                  child: Center(child: CircularProgressIndicator()),
-                )
+                const GqPageSkeleton(cardCount: 3)
               else ...[
                 if (!widget.isAuthenticated) ...[
                   Container(
@@ -305,9 +400,18 @@ class _UploadEvidenceScreenState extends State<UploadEvidenceScreen> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(flex: 6, child: _buildUploadCard()),
+                      Expanded(
+                        flex: 6,
+                        child: GqPageEntrance(child: _buildUploadCard()),
+                      ),
                       const SizedBox(width: 22),
-                      Expanded(flex: 5, child: _buildReportCard()),
+                      Expanded(
+                        flex: 5,
+                        child: GqPageEntrance(
+                          delay: const Duration(milliseconds: 90),
+                          child: _buildReportCard(),
+                        ),
+                      ),
                     ],
                   )
                 else ...[
@@ -326,7 +430,15 @@ class _UploadEvidenceScreenState extends State<UploadEvidenceScreen> {
   }
 
   Widget _buildUploadCard() {
+    final selectedItem = _selectedItem;
     final challenge = _selectedChallenge;
+    final isRegistered = _isSelectedRegistered;
+    final cues = (challenge?.verificationKeywords ?? '')
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+
     return GqSurfaceCard(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -349,14 +461,20 @@ class _UploadEvidenceScreenState extends State<UploadEvidenceScreen> {
                 DropdownMenuItem<int>(
                   value: item.challenge.id,
                   child: Text(
-                    '${item.challenge.title}  •  ${GqColors.difficultyLabel(item.challenge.difficulty)} (${item.challenge.xpReward} XP)',
+                    widget.isAuthenticated
+                        ? '${item.challenge.title}  •  ${item.challenge.xpReward} XP  [${item.userCompleted ? 'Completed' : (_isItemRegistered(item) ? 'Registered' : 'Apply First')}]'
+                        : '${item.challenge.title}  •  ${GqColors.difficultyLabel(item.challenge.difficulty)} (${item.challenge.xpReward} XP)',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
             ],
-            onChanged: _submitting
+            onChanged: _submitting || _registering
                 ? null
-                : (v) => setState(() => _selectedChallengeId = v),
+                : (v) => setState(() {
+                    _selectedChallengeId = v;
+                    _error = null;
+                    _lastResult = null;
+                  }),
           ),
           if (challenge != null) ...[
             const SizedBox(height: 12),
@@ -386,9 +504,49 @@ class _UploadEvidenceScreenState extends State<UploadEvidenceScreen> {
                           color: GqColors.inkMuted,
                         ),
                       ),
+                      if (widget.isAuthenticated)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selectedItem?.userCompleted == true
+                                ? GqColors.mintWash
+                                : isRegistered
+                                ? GqColors.skyBg
+                                : GqColors.amberBg,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            selectedItem?.userCompleted == true
+                                ? 'COMPLETED'
+                                : isRegistered
+                                ? 'REGISTERED'
+                                : 'APPLY FIRST',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: selectedItem?.userCompleted == true
+                                  ? GqColors.emerald
+                                  : isRegistered
+                                  ? GqColors.sky
+                                  : GqColors.amber,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 8),
+                  Text(
+                    'Objective: ${challenge.objective}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: GqColors.ink,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   Text(
                     'Required evidence: ${challenge.requiredEvidence}',
                     style: const TextStyle(
@@ -397,197 +555,368 @@ class _UploadEvidenceScreenState extends State<UploadEvidenceScreen> {
                       height: 1.45,
                     ),
                   ),
+                  if (cues.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final kw in cues)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: GqColors.surfaceAlt,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              kw,
+                              style: GqTheme.mono(
+                                fontSize: 10,
+                                color: GqColors.forestMid,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
           ],
           const SizedBox(height: 20),
-          Text(
-            '2. Upload Activity Photograph',
-            style: GqTheme.display(fontSize: 17, color: GqColors.forestDeep),
-          ),
-          const SizedBox(height: 10),
-          InkWell(
-            onTap: _submitting ? null : _pickPhoto,
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
+          if (widget.isAuthenticated && challenge != null && !isRegistered) ...[
+            Container(
               width: double.infinity,
-              constraints: const BoxConstraints(minHeight: 200),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: GqColors.paper,
+                color: GqColors.skyBg,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: _picked != null ? GqColors.emerald : GqColors.border,
-                  width: _picked != null ? 2 : 1.5,
+                  color: GqColors.sky.withValues(alpha: 0.35),
                 ),
               ),
-              child: _picked != null
-                  ? Column(
-                      children: [
-                        ClipRRect(
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(14),
-                          ),
-                          child: Image.memory(
-                            _picked!.bytes,
-                            height: 250,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.check_circle_rounded,
-                                color: GqColors.emerald,
-                                size: 19,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  '${_picked!.name} • ${(_picked!.bytes.length / 1024).round()} KB',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                              TextButton.icon(
-                                onPressed: _submitting ? null : _pickPhoto,
-                                icon: const Icon(
-                                  Icons.swap_horiz_rounded,
-                                  size: 17,
-                                ),
-                                label: const Text('Change'),
-                              ),
-                            ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.app_registration_rounded,
+                        color: GqColors.sky,
+                        size: 24,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '2. Apply / Register First to Unlock Upload',
+                          style: GqTheme.display(
+                            fontSize: 17,
+                            color: GqColors.forestDeep,
                           ),
                         ),
-                      ],
-                    )
-                  : const Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    challenge.instructions,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: GqColors.inkMuted,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Click below to apply/register for this challenge. After registering, complete the activity and the evidence upload & AI verification controls will unlock right here.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: GqColors.forestDeep,
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: GqColors.dangerBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(
+                          color: GqColors.danger,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _registering
+                          ? null
+                          : _registerForSelectedChallenge,
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                      ),
+                      icon: _registering
+                          ? const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.how_to_reg_rounded, size: 19),
+                      label: Text(
+                        _registering
+                            ? 'Registering...'
+                            : 'Apply & Register for This Challenge',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            if (widget.isAuthenticated &&
+                selectedItem != null &&
+                isRegistered &&
+                selectedItem.userAttempts == 0 &&
+                !selectedItem.userCompleted)
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: GqColors.mintWash,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: GqColors.mintBorder),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.event_available_rounded,
+                      color: GqColors.emerald,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'You are registered! Upload your completed activity photo below.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: GqColors.forestDeep,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _registering || _submitting
+                          ? null
+                          : _withdrawFromSelectedChallenge,
+                      child: const Text('Withdraw'),
+                    ),
+                  ],
+                ),
+              ),
+            Text(
+              '2. Upload Activity Photograph',
+              style: GqTheme.display(fontSize: 17, color: GqColors.forestDeep),
+            ),
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: _submitting ? null : _pickPhoto,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(minHeight: 200),
+                decoration: BoxDecoration(
+                  color: GqColors.paper,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: _picked != null ? GqColors.emerald : GqColors.border,
+                    width: _picked != null ? 2 : 1.5,
+                  ),
+                ),
+                child: _picked != null
+                    ? Column(
                         children: [
-                          Icon(
-                            Icons.cloud_upload_rounded,
-                            size: 46,
-                            color: GqColors.emerald,
-                          ),
-                          SizedBox(height: 10),
-                          Text(
-                            'Click to select your evidence photo',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                              color: GqColors.forestDeep,
+                          ClipRRect(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(14),
+                            ),
+                            child: Image.memory(
+                              _picked!.bytes,
+                              height: 250,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
                             ),
                           ),
-                          SizedBox(height: 4),
-                          Text(
-                            'Supports JPEG, PNG, WebP (up to 8 MB) • Stored securely in Serverpod Cloud Storage',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: GqColors.inkSubtle,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  color: GqColors.emerald,
+                                  size: 19,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${_picked!.name} • ${(_picked!.bytes.length / 1024).round()} KB',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: _submitting ? null : _pickPhoto,
+                                  icon: const Icon(
+                                    Icons.swap_horiz_rounded,
+                                    size: 17,
+                                  ),
+                                  label: const Text('Change'),
+                                ),
+                              ],
                             ),
                           ),
                         ],
+                      )
+                    : const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.cloud_upload_rounded,
+                              size: 46,
+                              color: GqColors.emerald,
+                            ),
+                            SizedBox(height: 10),
+                            Text(
+                              'Click to select your evidence photo',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                color: GqColors.forestDeep,
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Supports JPEG, PNG, WebP (up to 8 MB) • Stored securely in Serverpod Cloud Storage',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: GqColors.inkSubtle,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+              ),
             ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            '3. Optional Details & Public Consent',
-            style: GqTheme.display(fontSize: 17, color: GqColors.forestDeep),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _descCtrl,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              labelText: 'Activity description (optional)',
-              hintText:
-                  'Share a quick note about the activity you completed...',
+            const SizedBox(height: 18),
+            Text(
+              '3. Optional Details & Public Consent',
+              style: GqTheme.display(fontSize: 17, color: GqColors.forestDeep),
             ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _locCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Location / Campus (optional)',
-              hintText: 'e.g., Central Park, Main Campus',
-              prefixIcon: Icon(Icons.place_outlined),
-            ),
-          ),
-          const SizedBox(height: 10),
-          CheckboxListTile(
-            value: _publicConsent,
-            onChanged: (v) => setState(() => _publicConsent = v ?? false),
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: const Text(
-              'Feature this approved photo in "Green Actions. Real Achievements." on the landing page.',
-              style: TextStyle(fontSize: 12.5, color: GqColors.inkMuted),
-            ),
-          ),
-          if (_error != null) ...[
             const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: GqColors.dangerBg,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: GqColors.danger.withValues(alpha: 0.3),
+            TextField(
+              controller: _descCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Activity description (optional)',
+                hintText:
+                    'Share a quick note about the activity you completed...',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _locCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Location / Campus (optional)',
+                hintText: 'e.g., Central Park, Main Campus',
+                prefixIcon: Icon(Icons.place_outlined),
+              ),
+            ),
+            const SizedBox(height: 10),
+            CheckboxListTile(
+              value: _publicConsent,
+              onChanged: (v) => setState(() => _publicConsent = v ?? false),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: const Text(
+                'Feature this approved photo in "Green Actions. Real Achievements." on the landing page.',
+                style: TextStyle(fontSize: 12.5, color: GqColors.inkMuted),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: GqColors.dangerBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: GqColors.danger.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(
+                    color: GqColors.danger,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              child: Text(
-                _error!,
-                style: const TextStyle(
-                  color: GqColors.danger,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
+            ],
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _submitting ? null : _uploadAndVerify,
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+                icon: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.verified_user_rounded, size: 19),
+                label: Text(
+                  _submitting
+                      ? 'Uploading, Checking Duplicates & Verifying...'
+                      : (widget.isAuthenticated
+                            ? 'Upload, Detect Duplicates & Verify'
+                            : 'Sign In to Upload & Verify'),
                 ),
               ),
             ),
           ],
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _submitting ? null : _uploadAndVerify,
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              icon: _submitting
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.verified_user_rounded, size: 19),
-              label: Text(
-                _submitting
-                    ? 'Uploading, Checking Duplicates & Verifying...'
-                    : (widget.isAuthenticated
-                          ? 'Upload, Detect Duplicates & Verify'
-                          : 'Sign In to Upload & Verify'),
-              ),
-            ),
-          ),
         ],
       ),
     );

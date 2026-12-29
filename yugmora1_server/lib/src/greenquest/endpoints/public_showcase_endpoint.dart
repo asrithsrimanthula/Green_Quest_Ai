@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:serverpod/serverpod.dart';
+import 'package:serverpod_auth_idp_server/core.dart' hide UserProfile;
 
 import '../../generated/protocol.dart';
 import '../services/gamification_service.dart';
@@ -120,6 +123,73 @@ class PublicShowcaseEndpoint extends Endpoint {
           isCurrentUser: false,
         ),
     ];
+  }
+
+  /// Returns a base64 data URI for a profile picture (DP) stored at
+  /// `/gq-media?path=avatars/...`, enforcing public-profile privacy checks.
+  Future<String?> getAvatarDataUri(
+    Session session,
+    String avatarUrl,
+  ) async {
+    final trimmed = avatarUrl.trim();
+    if (trimmed.isEmpty) return null;
+
+    String storagePath;
+    if (trimmed.startsWith('/gq-media?')) {
+      final uri = Uri.tryParse('http://localhost$trimmed');
+      storagePath = uri?.queryParameters['path']?.trim() ?? '';
+    } else {
+      storagePath = trimmed;
+    }
+
+    if (storagePath.isEmpty ||
+        storagePath.contains('..') ||
+        !storagePath.startsWith('avatars/')) {
+      return null;
+    }
+
+    final expectedUrl =
+        '/gq-media?path=${Uri.encodeQueryComponent(storagePath)}';
+    final owner = await UserProfile.db.findFirstRow(
+      session,
+      where: (t) => t.avatarUrl.equals(expectedUrl),
+    );
+    if (owner == null || owner.isSuspended) return null;
+
+    final isPublic = owner.publicProfileOptIn || owner.publicAchievementsOptIn;
+    if (!isPublic) {
+      final authUserId = session.authenticated?.authUserId;
+      if (authUserId == null) return null;
+      if (owner.authUserId != authUserId) {
+        final caller = await UserProfile.db.findFirstRow(
+          session,
+          where: (t) => t.authUserId.equals(authUserId),
+        );
+        if (!(caller?.isAdmin ?? false)) return null;
+      }
+    }
+
+    final exists = await session.storage.fileExists(
+      storageId: 'private',
+      path: storagePath,
+    );
+    if (!exists) return null;
+
+    final data = await session.storage.retrieveFile(
+      storageId: 'private',
+      path: storagePath,
+    );
+    final bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
+    final ext = storagePath.split('.').last.toLowerCase();
+    final mime = switch (ext) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'image/jpeg',
+    };
+    return 'data:$mime;base64,${base64Encode(bytes)}';
   }
 
   /// Returns honest high-level platform stats for the landing page hero/about.

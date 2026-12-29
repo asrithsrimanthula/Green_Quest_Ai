@@ -2,6 +2,7 @@ import 'package:serverpod/serverpod.dart';
 import 'package:serverpod_auth_idp_server/core.dart';
 
 import '../../generated/protocol.dart';
+import '../services/challenge_registration_service.dart';
 import '../services/profile_service.dart';
 
 /// Public and authenticated challenge exploration endpoint.
@@ -35,9 +36,15 @@ class ChallengeEndpoint extends Endpoint {
     final statusByChallenge = <int, SubmissionStatus>{};
     final attemptsByChallenge = <int, int>{};
     final completedSet = <int>{};
+    var registeredSet = <int>{};
 
     if (authUserId != null) {
       final profile = await ProfileService.ensureProfile(session, authUserId);
+      registeredSet =
+          await ChallengeRegistrationService.listRegisteredChallengeIds(
+            session,
+            profile.id!,
+          );
       final subs = await Submission.db.find(
         session,
         where: (t) => t.userProfileId.equals(profile.id!),
@@ -73,17 +80,24 @@ class ChallengeEndpoint extends Endpoint {
       final completed = completedSet.contains(c.id);
       final latestStatus = statusByChallenge[c.id];
       final attempts = attemptsByChallenge[c.id] ?? 0;
+      final registered = registeredSet.contains(c.id);
 
       if (statusFilter != null &&
           statusFilter.isNotEmpty &&
           statusFilter != 'all') {
         if (statusFilter == 'completed' && !completed) continue;
+        if (statusFilter == 'registered' && (!registered || completed)) {
+          continue;
+        }
         if (statusFilter == 'pending' &&
             (latestStatus != SubmissionStatus.pending &&
                 latestStatus != SubmissionStatus.needsManualReview)) {
           continue;
         }
-        if (statusFilter == 'todo' && (completed || attempts > 0)) continue;
+        if (statusFilter == 'todo' &&
+            (completed || attempts > 0 || registered)) {
+          continue;
+        }
       }
 
       out.add(
@@ -141,5 +155,59 @@ class ChallengeEndpoint extends Endpoint {
       userCompleted: completed,
       userAttempts: attempts,
     );
+  }
+
+  /// Returns the list of challenge IDs the signed-in user has applied/registered
+  /// for (including challenges with prior submissions).
+  Future<List<int>> myRegisteredChallengeIds(Session session) async {
+    final authUserId = ProfileService.requireAuthUserId(session);
+    final profile = await ProfileService.ensureProfile(session, authUserId);
+    final ids = await ChallengeRegistrationService.listRegisteredChallengeIds(
+      session,
+      profile.id!,
+    );
+    return ids.toList()..sort();
+  }
+
+  /// Applies/registers the signed-in user for an active challenge so they can
+  /// complete it and unlock evidence upload & verification.
+  Future<bool> registerForChallenge(
+    Session session,
+    int challengeId,
+  ) async {
+    final authUserId = ProfileService.requireAuthUserId(session);
+    final profile = await ProfileService.ensureProfile(session, authUserId);
+
+    final challenge = await Challenge.db.findById(session, challengeId);
+    if (challenge == null || !challenge.isActive) {
+      throw GreenQuestException(
+        code: 'challenge_not_found',
+        message: 'Selected challenge is unavailable.',
+      );
+    }
+
+    await ChallengeRegistrationService.register(
+      session,
+      profile.id!,
+      challengeId,
+    );
+    return true;
+  }
+
+  /// Withdraws the signed-in user's registration if no evidence has been
+  /// submitted yet.
+  Future<bool> unregisterFromChallenge(
+    Session session,
+    int challengeId,
+  ) async {
+    final authUserId = ProfileService.requireAuthUserId(session);
+    final profile = await ProfileService.ensureProfile(session, authUserId);
+
+    await ChallengeRegistrationService.unregister(
+      session,
+      profile.id!,
+      challengeId,
+    );
+    return true;
   }
 }

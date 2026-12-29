@@ -5,6 +5,7 @@ import 'package:yugmora1_client/yugmora1_client.dart';
 import '../client.dart';
 import '../theme/gq_theme.dart';
 import '../utils/web_image_picker.dart';
+import '../widgets/gq_motion.dart';
 import '../widgets/gq_widgets.dart';
 
 class ChallengeExplorerScreen extends StatefulWidget {
@@ -30,6 +31,7 @@ class _ChallengeExplorerScreenState extends State<ChallengeExplorerScreen> {
   final TextEditingController _searchController = TextEditingController();
   List<ChallengeCategory> _categories = [];
   List<ChallengeWithStatusDto> _challenges = [];
+  Set<int> _registeredIds = {};
   int? _selectedCategoryId;
   ChallengeDifficulty? _selectedDifficulty;
   ChallengeFrequency? _selectedFrequency;
@@ -53,9 +55,24 @@ class _ChallengeExplorerScreenState extends State<ChallengeExplorerScreen> {
   }
 
   @override
+  void didUpdateWidget(covariant ChallengeExplorerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isAuthenticated != widget.isAuthenticated) {
+      _load();
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  bool _isRegistered(ChallengeWithStatusDto item) {
+    final id = item.challenge.id;
+    return (id != null && _registeredIds.contains(id)) ||
+        item.userCompleted ||
+        item.userAttempts > 0;
   }
 
   Future<void> _load() async {
@@ -75,10 +92,15 @@ class _ChallengeExplorerScreenState extends State<ChallengeExplorerScreen> {
             : _searchController.text.trim(),
         statusFilter: _statusFilter == 'all' ? null : _statusFilter,
       );
+      Set<int> regIds = {};
+      if (widget.isAuthenticated) {
+        regIds = (await client.challenge.myRegisteredChallengeIds()).toSet();
+      }
       if (!mounted) return;
       setState(() {
         _categories = cats;
         _challenges = items;
+        _registeredIds = regIds;
         _loading = false;
       });
     } catch (e) {
@@ -91,16 +113,17 @@ class _ChallengeExplorerScreenState extends State<ChallengeExplorerScreen> {
   }
 
   void _openChallengeDetail(ChallengeWithStatusDto item) {
-    showDialog<void>(
+    showGqDialog<void>(
       context: context,
       builder: (ctx) => _ChallengeDetailDialog(
         item: item,
+        initiallyRegistered: _isRegistered(item),
         isAuthenticated: widget.isAuthenticated,
         onRequireLogin: () {
           Navigator.of(ctx).pop();
           widget.onRequireLogin();
         },
-        onSubmitted: () {
+        onChanged: () {
           _load();
         },
       ),
@@ -121,7 +144,7 @@ class _ChallengeExplorerScreenState extends State<ChallengeExplorerScreen> {
                 eyebrow: 'Challenge Explorer',
                 title: 'Real-World Environmental Quests',
                 subtitle:
-                    'Choose a challenge, complete it sustainably, upload photo evidence, and earn server-verified XP.',
+                    'Select a challenge, apply or register for the event, complete it sustainably, then upload photo evidence to verify and earn XP.',
               ),
               const SizedBox(height: 18),
               // XP Schedule strip
@@ -268,6 +291,10 @@ class _ChallengeExplorerScreenState extends State<ChallengeExplorerScreen> {
                                 child: Text('Not Started'),
                               ),
                               DropdownMenuItem(
+                                value: 'registered',
+                                child: Text('Applied / Registered'),
+                              ),
+                              DropdownMenuItem(
                                 value: 'pending',
                                 child: Text('Pending Review'),
                               ),
@@ -285,7 +312,7 @@ class _ChallengeExplorerScreenState extends State<ChallengeExplorerScreen> {
                         ElevatedButton.icon(
                           onPressed: _load,
                           icon: const Icon(Icons.filter_list_rounded, size: 17),
-                          label: const Text('Apply'),
+                          label: const Text('Filter'),
                         ),
                       ],
                     ),
@@ -294,10 +321,7 @@ class _ChallengeExplorerScreenState extends State<ChallengeExplorerScreen> {
               ),
               const SizedBox(height: 22),
               if (_loading)
-                const Padding(
-                  padding: EdgeInsets.all(48),
-                  child: Center(child: CircularProgressIndicator()),
-                )
+                const GqPageSkeleton(cardCount: 5)
               else if (_error != null)
                 EmptyStateView(
                   icon: Icons.error_outline_rounded,
@@ -332,10 +356,14 @@ class _ChallengeExplorerScreenState extends State<ChallengeExplorerScreen> {
               else
                 Column(
                   children: [
-                    for (final item in _challenges) ...[
-                      _ChallengeRowCard(
-                        item: item,
-                        onTap: () => _openChallengeDetail(item),
+                    for (var i = 0; i < _challenges.length; i++) ...[
+                      GqStaggeredItem(
+                        index: i,
+                        child: _ChallengeRowCard(
+                          item: _challenges[i],
+                          isRegistered: _isRegistered(_challenges[i]),
+                          onTap: () => _openChallengeDetail(_challenges[i]),
+                        ),
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -378,16 +406,23 @@ class _XpLegendChip extends StatelessWidget {
 
 class _ChallengeRowCard extends StatelessWidget {
   final ChallengeWithStatusDto item;
+  final bool isRegistered;
   final VoidCallback onTap;
 
   const _ChallengeRowCard({
     required this.item,
+    required this.isRegistered,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = item.challenge;
+    final actionLabel = item.userCompleted
+        ? 'View'
+        : isRegistered
+        ? 'Upload'
+        : 'Apply';
     return GqSurfaceCard(
       onTap: onTap,
       padding: const EdgeInsets.all(18),
@@ -400,15 +435,21 @@ class _ChallengeRowCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: item.userCompleted
                   ? GqColors.mintWash
+                  : isRegistered
+                  ? GqColors.skyBg
                   : GqColors.surfaceAlt,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               item.userCompleted
                   ? Icons.check_circle_rounded
+                  : isRegistered
+                  ? Icons.event_available_rounded
                   : Icons.eco_rounded,
               color: item.userCompleted
                   ? GqColors.emerald
+                  : isRegistered
+                  ? GqColors.sky
                   : GqColors.forestSoft,
               size: 22,
             ),
@@ -473,7 +514,29 @@ class _ChallengeRowCard extends StatelessWidget {
                   children: [
                     DifficultyChip(difficulty: c.difficulty),
                     if (item.userStatus != null)
-                      StatusChip(status: item.userStatus!),
+                      StatusChip(status: item.userStatus!)
+                    else if (isRegistered)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: GqColors.skyBg,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: GqColors.sky.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: const Text(
+                          'APPLIED',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: GqColors.sky,
+                          ),
+                        ),
+                      ),
                     Text(
                       c.categoryName,
                       style: const TextStyle(
@@ -507,9 +570,28 @@ class _ChallengeRowCard extends StatelessWidget {
             children: [
               XpPill(xp: c.xpReward),
               const SizedBox(height: 8),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: GqColors.inkSubtle,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    actionLabel,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: isRegistered && !item.userCompleted
+                          ? GqColors.sky
+                          : GqColors.emerald,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: isRegistered && !item.userCompleted
+                        ? GqColors.sky
+                        : GqColors.emerald,
+                  ),
+                ],
               ),
             ],
           ),
@@ -521,15 +603,17 @@ class _ChallengeRowCard extends StatelessWidget {
 
 class _ChallengeDetailDialog extends StatefulWidget {
   final ChallengeWithStatusDto item;
+  final bool initiallyRegistered;
   final bool isAuthenticated;
   final VoidCallback onRequireLogin;
-  final VoidCallback onSubmitted;
+  final VoidCallback onChanged;
 
   const _ChallengeDetailDialog({
     required this.item,
+    required this.initiallyRegistered,
     required this.isAuthenticated,
     required this.onRequireLogin,
-    required this.onSubmitted,
+    required this.onChanged,
   });
 
   @override
@@ -539,11 +623,105 @@ class _ChallengeDetailDialog extends StatefulWidget {
 class _ChallengeDetailDialogState extends State<_ChallengeDetailDialog> {
   final TextEditingController _descCtrl = TextEditingController();
   final TextEditingController _locCtrl = TextEditingController();
+  late bool _isRegistered;
+  bool _checkingRegistration = false;
+  bool _registering = false;
   PickedImageFile? _picked;
   bool _publicConsent = false;
   bool _submitting = false;
   String? _error;
   SubmissionResultDto? _result;
+
+  @override
+  void initState() {
+    super.initState();
+    _isRegistered =
+        widget.initiallyRegistered ||
+        widget.item.userCompleted ||
+        widget.item.userAttempts > 0;
+    if (widget.isAuthenticated && !_isRegistered) {
+      _syncRegistrationStatus();
+    }
+  }
+
+  Future<void> _syncRegistrationStatus() async {
+    final challengeId = widget.item.challenge.id;
+    if (challengeId == null) return;
+    setState(() => _checkingRegistration = true);
+    try {
+      final ids = await client.challenge.myRegisteredChallengeIds();
+      if (!mounted) return;
+      setState(() {
+        _isRegistered = _isRegistered || ids.contains(challengeId);
+        _checkingRegistration = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _checkingRegistration = false);
+    }
+  }
+
+  Future<void> _applyForChallenge() async {
+    if (!widget.isAuthenticated) {
+      widget.onRequireLogin();
+      return;
+    }
+    final challengeId = widget.item.challenge.id;
+    if (challengeId == null || _registering) return;
+
+    setState(() {
+      _registering = true;
+      _error = null;
+    });
+
+    try {
+      await client.challenge.registerForChallenge(challengeId);
+      if (!mounted) return;
+      setState(() {
+        _isRegistered = true;
+        _registering = false;
+      });
+      widget.onChanged();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Applied for "${widget.item.challenge.title}"! Complete the task and upload your photo evidence.',
+          ),
+          backgroundColor: GqColors.emerald,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is GreenQuestException ? e.message : '$e';
+        _registering = false;
+      });
+    }
+  }
+
+  Future<void> _withdrawRegistration() async {
+    final challengeId = widget.item.challenge.id;
+    if (challengeId == null || _registering || _submitting) return;
+    setState(() {
+      _registering = true;
+      _error = null;
+    });
+    try {
+      await client.challenge.unregisterFromChallenge(challengeId);
+      if (!mounted) return;
+      setState(() {
+        _isRegistered = false;
+        _picked = null;
+        _registering = false;
+      });
+      widget.onChanged();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e is GreenQuestException ? e.message : '$e';
+        _registering = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -569,6 +747,13 @@ class _ChallengeDetailDialogState extends State<_ChallengeDetailDialog> {
   Future<void> _submit() async {
     if (!widget.isAuthenticated) {
       widget.onRequireLogin();
+      return;
+    }
+    if (!_isRegistered) {
+      setState(
+        () => _error =
+            'Please apply/register for this challenge before uploading evidence.',
+      );
       return;
     }
     if (_picked == null) {
@@ -618,11 +803,11 @@ class _ChallengeDetailDialogState extends State<_ChallengeDetailDialog> {
         _result = res;
         _submitting = false;
       });
-      widget.onSubmitted();
+      widget.onChanged();
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = '$e';
+        _error = e is GreenQuestException ? e.message : '$e';
         _submitting = false;
       });
     }
@@ -832,9 +1017,41 @@ class _ChallengeDetailDialogState extends State<_ChallengeDetailDialog> {
   }
 
   Widget _buildFormView(Challenge c) {
+    final cueKeywords = c.verificationKeywords
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // 3-step participation flow bar
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            const _FlowStepPill(
+              step: '1',
+              label: 'Select Challenge',
+              active: false,
+              done: true,
+            ),
+            _FlowStepPill(
+              step: '2',
+              label: 'Apply / Register',
+              active: !_isRegistered,
+              done: _isRegistered,
+            ),
+            _FlowStepPill(
+              step: '3',
+              label: 'Complete & Verify',
+              active: _isRegistered && !widget.item.userCompleted,
+              done: widget.item.userCompleted,
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
         Wrap(
           spacing: 10,
           runSpacing: 6,
@@ -855,6 +1072,17 @@ class _ChallengeDetailDialogState extends State<_ChallengeDetailDialog> {
                 label: Text('Completed'),
                 backgroundColor: GqColors.mintWash,
                 side: BorderSide.none,
+              )
+            else if (_isRegistered)
+              const Chip(
+                avatar: Icon(
+                  Icons.event_available_rounded,
+                  size: 16,
+                  color: GqColors.sky,
+                ),
+                label: Text('Applied / Registered'),
+                backgroundColor: GqColors.skyBg,
+                side: BorderSide.none,
               ),
           ],
         ),
@@ -871,45 +1099,267 @@ class _ChallengeDetailDialogState extends State<_ChallengeDetailDialog> {
         const SizedBox(height: 20),
         const Divider(),
         const SizedBox(height: 16),
-        Text(
-          'Submit Activity Evidence',
-          style: GqTheme.display(fontSize: 18, color: GqColors.forestDeep),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Upload a clear photograph of your completed activity. Our AI service checks exact/perceptual duplicates and visual relevance cues.',
-          style: TextStyle(fontSize: 12.5, color: GqColors.inkMuted),
-        ),
-        const SizedBox(height: 14),
         if (!widget.isAuthenticated)
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               color: GqColors.mintWash,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: GqColors.mintBorder),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.lock_outline_rounded, color: GqColors.emerald),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Sign in or register to submit photo evidence and earn XP.',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: GqColors.forestDeep,
+                const Row(
+                  children: [
+                    Icon(Icons.lock_outline_rounded, color: GqColors.emerald),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Step 2: Sign In to Apply for This Challenge',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          color: GqColors.forestDeep,
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                ElevatedButton(
-                  onPressed: widget.onRequireLogin,
-                  child: const Text('Sign In'),
+                const SizedBox(height: 6),
+                const Text(
+                  'First sign in and apply/register for this event. Once registered, you can complete the task and upload evidence for AI verification.',
+                  style: TextStyle(fontSize: 12.5, color: GqColors.inkMuted),
+                ),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ElevatedButton.icon(
+                    onPressed: widget.onRequireLogin,
+                    icon: const Icon(Icons.login_rounded, size: 17),
+                    label: const Text('Sign In to Apply'),
+                  ),
                 ),
               ],
             ),
           )
-        else ...[
+        else if (_checkingRegistration)
+          const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (!_isRegistered) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: GqColors.skyBg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: GqColors.sky.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.app_registration_rounded,
+                      color: GqColors.sky,
+                      size: 24,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Step 2: Apply / Register for This Challenge',
+                        style: GqTheme.display(
+                          fontSize: 18,
+                          color: GqColors.forestDeep,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Register for this challenge first before completing it and uploading photo evidence. Once you apply, the evidence upload & AI verification section will unlock immediately.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: GqColors.inkMuted,
+                    height: 1.45,
+                  ),
+                ),
+                if (cueKeywords.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Your evidence will be verified for cues related to:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: GqColors.forestDeep,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final kw in cueKeywords)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: GqColors.border),
+                          ),
+                          child: Text(
+                            kw,
+                            style: GqTheme.mono(
+                              fontSize: 10.5,
+                              color: GqColors.forestMid,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: GqColors.dangerBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(
+                        color: GqColors.danger,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    OutlinedButton(
+                      onPressed: _registering
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton.icon(
+                      onPressed: _registering ? null : _applyForChallenge,
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 13,
+                        ),
+                      ),
+                      icon: _registering
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.how_to_reg_rounded, size: 18),
+                      label: Text(
+                        _registering
+                            ? 'Registering...'
+                            : 'Apply & Register for Challenge',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ] else ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: BoxDecoration(
+              color: GqColors.mintWash,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: GqColors.mintBorder),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.event_available_rounded,
+                  color: GqColors.emerald,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Registered! Complete this challenge, then upload a clear photo below for verification.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: GqColors.forestDeep,
+                    ),
+                  ),
+                ),
+                if (widget.item.userAttempts == 0 && !widget.item.userCompleted)
+                  TextButton(
+                    onPressed: _registering || _submitting
+                        ? null
+                        : _withdrawRegistration,
+                    child: const Text('Withdraw'),
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            'Step 3: Complete Challenge — Upload Evidence & Verify',
+            style: GqTheme.display(fontSize: 18, color: GqColors.forestDeep),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Upload a clear photograph matching "${c.title}". Our AI checks duplicates and visual cues related to this challenge.',
+            style: const TextStyle(fontSize: 12.5, color: GqColors.inkMuted),
+          ),
+          if (cueKeywords.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final kw in cueKeywords)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: GqColors.surfaceAlt,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      kw,
+                      style: GqTheme.mono(
+                        fontSize: 10.5,
+                        color: GqColors.forestMid,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 14),
           InkWell(
             onTap: _submitting ? null : _pickPhoto,
             borderRadius: BorderRadius.circular(14),
@@ -1108,6 +1558,71 @@ class _InfoBlock extends StatelessWidget {
               fontSize: 13,
               color: GqColors.inkMuted,
               height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FlowStepPill extends StatelessWidget {
+  final String step;
+  final String label;
+  final bool active;
+  final bool done;
+
+  const _FlowStepPill({
+    required this.step,
+    required this.label,
+    required this.active,
+    required this.done,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = done
+        ? GqColors.mintWash
+        : active
+        ? GqColors.skyBg
+        : GqColors.paper;
+    final fg = done
+        ? GqColors.emerald
+        : active
+        ? GqColors.sky
+        : GqColors.inkSubtle;
+    final border = done
+        ? GqColors.mintBorder
+        : active
+        ? GqColors.sky.withValues(alpha: 0.4)
+        : GqColors.border;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            done
+                ? Icons.check_circle_rounded
+                : active
+                ? Icons.radio_button_checked_rounded
+                : Icons.circle_outlined,
+            size: 14,
+            color: fg,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            '$step. $label',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: fg,
             ),
           ),
         ],

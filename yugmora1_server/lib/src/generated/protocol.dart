@@ -203,6 +203,8 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_ic7ddaj0.ChallengeWithStatusDto>>,
           _is.getType<List<_ix5m41i2.LeaderboardRowDto>>,
           _is.getType<List<_ib1ndj8c.PublicAchievementDto>>,
+          _is.getType<List<int>>,
+          _is.getType<Map<String, bool>>,
           _is.getType<Map<String, int>>,
         ],
         modules: const [
@@ -2244,6 +2246,15 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data as List)
               .map((e) => deserialize<_ib1ndj8c.PublicAchievementDto>(e))
               .toList()
+          as T;
+    }
+    if (t == List<int>) {
+      return (data as List).map((e) => deserialize<int>(e)).toList() as T;
+    }
+    if (t == Map<String, bool>) {
+      return (data as Map).map(
+            (k, v) => MapEntry(deserialize<String>(k), deserialize<bool>(v)),
+          )
           as T;
     }
     if (t == Map<String, int>) {

@@ -6,6 +6,7 @@ import 'package:serverpod_cloud_storage/serverpod_cloud_storage.dart';
 
 import 'src/cache_busting.dart';
 import 'src/generated/serverpod.dart';
+import 'src/greenquest/services/email_service.dart';
 import 'src/greenquest/services/seed_service.dart';
 import 'src/web/routes/app_config_route.dart';
 import 'src/web/routes/media_route.dart';
@@ -21,18 +22,53 @@ void run(List<String> args) async {
   // and the identity providers will be the authentication options available for users.
   pod.initializeAuthServices(
     tokenManagerBuilders: [
-      // Use JWT for authentication keys towards the server.
-      JwtConfigFromPasswords(),
+      // Use Serverpod ServerSideSessions (pure-Dart SHA-512 session hashing,
+      // reliable even when OS Application Control blocks native Argon2 DLLs).
+      ServerSideSessionsConfigFromPasswords(),
     ],
     identityProviderBuilders: [
-      // Configure the email identity provider for email/password authentication.
-      // The default setup works with Serverpod Cloud without configuration. In
-      // development the verification codes are logged to the console, and in
-      // staging and production they are sent through the Serverpod Cloud email
-      // service. If you want to use a custom provider for sending emails, use
-      // `EmailIdpConfigFromPasswords`.
-      ServerpodCloudEmailIdpConfig(
-        appDisplayName: 'GreenQuest AI',
+      // Email identity provider configured with Gmail SMTP callbacks (when
+      // `gmailSenderEmail` and `gmailAppPassword` are set in passwords.yaml).
+      EmailIdpConfigFromPasswords(
+        sendRegistrationVerificationCode:
+            (
+              session, {
+              required email,
+              required accountRequestId,
+              required verificationCode,
+              required transaction,
+            }) async {
+              final result = await EmailService.sendVerificationCode(
+                session,
+                toEmail: email,
+                fullName: 'Eco Challenger',
+                code: verificationCode,
+              );
+              if (!result.sent) {
+                throw StateError(
+                  result.error ?? 'Failed to send verification email.',
+                );
+              }
+            },
+        sendPasswordResetVerificationCode:
+            (
+              session, {
+              required email,
+              required passwordResetRequestId,
+              required verificationCode,
+              required transaction,
+            }) async {
+              final result = await EmailService.sendPasswordResetCode(
+                session,
+                toEmail: email,
+                code: verificationCode,
+              );
+              if (!result.sent) {
+                throw StateError(
+                  result.error ?? 'Failed to send password reset email.',
+                );
+              }
+            },
       ),
     ],
   );

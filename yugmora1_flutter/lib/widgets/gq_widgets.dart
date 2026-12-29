@@ -8,6 +8,8 @@ import 'package:yugmora1_client/yugmora1_client.dart';
 
 import '../client.dart';
 import '../theme/gq_theme.dart';
+import 'gq_glass.dart';
+import 'gq_motion.dart';
 
 /// Custom brand mark for GreenQuest AI.
 class GreenQuestLogo extends StatelessWidget {
@@ -86,6 +88,12 @@ class GqSurfaceCard extends StatelessWidget {
   final Color? color;
   final VoidCallback? onTap;
   final Border? border;
+  final bool enableHoverLift;
+  final bool enableTilt3D;
+  final bool enableSheen;
+  final bool enableFloat;
+  final double floatOffset;
+  final GqGlassVariant variant;
 
   const GqSurfaceCard({
     super.key,
@@ -94,33 +102,28 @@ class GqSurfaceCard extends StatelessWidget {
     this.color,
     this.onTap,
     this.border,
+    this.enableHoverLift = true,
+    this.enableTilt3D = false,
+    this.enableSheen = false,
+    this.enableFloat = false,
+    this.floatOffset = 0,
+    this.variant = GqGlassVariant.light,
   });
 
   @override
   Widget build(BuildContext context) {
-    final container = Container(
-      decoration: BoxDecoration(
-        color: color ?? GqColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: border ?? Border.all(color: GqColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: GqColors.forestDeep.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Padding(padding: padding, child: child),
-    );
-    if (onTap == null) return container;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: container,
-      ),
+    return GqGlassPanel(
+      padding: padding,
+      borderRadius: 22,
+      variant: variant,
+      tintColor: color,
+      border: border,
+      onTap: onTap,
+      enableTilt3D: enableTilt3D || (enableHoverLift && onTap != null),
+      enableSheen: enableSheen,
+      enableFloat: enableFloat,
+      floatOffset: floatOffset,
+      child: child,
     );
   }
 }
@@ -187,17 +190,33 @@ class XpPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
       decoration: BoxDecoration(
-        color: dark
-            ? GqColors.sproutLime.withValues(alpha: 0.16)
-            : GqColors.mintWash,
+        gradient: LinearGradient(
+          colors: dark
+              ? [
+                  GqColors.sproutLime.withValues(alpha: 0.24),
+                  GqColors.emeraldBright.withValues(alpha: 0.14),
+                ]
+              : [
+                  GqColors.mintWash.withValues(alpha: 0.90),
+                  Colors.white.withValues(alpha: 0.72),
+                ],
+        ),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
           color: dark
-              ? GqColors.sproutLime.withValues(alpha: 0.45)
-              : GqColors.mintBorder,
+              ? GqColors.sproutLime.withValues(alpha: 0.55)
+              : GqColors.emeraldBright.withValues(alpha: 0.42),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: (dark ? GqColors.sproutLime : GqColors.emeraldBright)
+                .withValues(alpha: 0.22),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -205,7 +224,7 @@ class XpPill extends StatelessWidget {
           Icon(
             Icons.bolt_rounded,
             size: 14,
-            color: dark ? GqColors.sproutLime : GqColors.emerald,
+            color: dark ? GqColors.sproutLime : GqColors.emeraldBright,
           ),
           const SizedBox(width: 2),
           Text(
@@ -222,36 +241,149 @@ class XpPill extends StatelessWidget {
   }
 }
 
-class UserAvatar extends StatelessWidget {
+class UserAvatar extends StatefulWidget {
   final String displayName;
+  final String? avatarUrl;
+  final Uint8List? previewBytes;
   final double size;
   final Color? bg;
 
   const UserAvatar({
     super.key,
     required this.displayName,
+    this.avatarUrl,
+    this.previewBytes,
     this.size = 38,
     this.bg,
   });
 
+  /// Stores decoded avatar bytes locally after an upload so the new DP renders
+  /// instantaneously across all widgets without waiting for a refetch.
+  static void primeCache(String avatarUrl, Uint8List bytes) {
+    if (avatarUrl.isEmpty) return;
+    if (_avatarCache.length >= 60) {
+      _avatarCache.remove(_avatarCache.keys.first);
+    }
+    _avatarCache[avatarUrl] = bytes;
+  }
+
+  /// Removes an entry from the in-memory avatar cache.
+  static void evictCache(String avatarUrl) {
+    _avatarCache.remove(avatarUrl);
+  }
+
+  static final Map<String, Uint8List> _avatarCache = {};
+  static final Map<String, Future<Uint8List?>> _avatarPending = {};
+
   @override
-  Widget build(BuildContext context) {
-    final parts = displayName.trim().split(RegExp(r'\s+'));
+  State<UserAvatar> createState() => _UserAvatarState();
+}
+
+class _UserAvatarState extends State<UserAvatar> {
+  Uint8List? _bytes;
+  String? _loadedForUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveAvatar();
+  }
+
+  @override
+  void didUpdateWidget(covariant UserAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.avatarUrl != widget.avatarUrl ||
+        oldWidget.previewBytes != widget.previewBytes) {
+      _resolveAvatar();
+    }
+  }
+
+  void _resolveAvatar() {
+    if (widget.previewBytes != null) {
+      _bytes = widget.previewBytes;
+      _loadedForUrl = null;
+      return;
+    }
+    final url = widget.avatarUrl?.trim() ?? '';
+    if (url.isEmpty) {
+      _bytes = null;
+      _loadedForUrl = null;
+      return;
+    }
+    if (url.startsWith('data:')) {
+      final comma = url.indexOf(',');
+      if (comma != -1) {
+        try {
+          _bytes = base64Decode(url.substring(comma + 1));
+          _loadedForUrl = url;
+          return;
+        } catch (_) {}
+      }
+      _bytes = null;
+      _loadedForUrl = url;
+      return;
+    }
+    if (!url.startsWith('/gq-media?')) {
+      _bytes = null;
+      _loadedForUrl = url;
+      return;
+    }
+
+    final cached = UserAvatar._avatarCache[url];
+    if (cached != null) {
+      _bytes = cached;
+      _loadedForUrl = url;
+      return;
+    }
+
+    if (_loadedForUrl == url) return;
+    _bytes = null;
+    _loadedForUrl = url;
+
+    final pending = UserAvatar._avatarPending.putIfAbsent(
+      url,
+      () => _fetchAvatarBytes(url),
+    );
+    pending.then((decoded) {
+      UserAvatar._avatarPending.remove(url);
+      if (decoded != null) {
+        UserAvatar.primeCache(url, decoded);
+      }
+      if (!mounted) return;
+      if ((widget.avatarUrl?.trim() ?? '') == url &&
+          widget.previewBytes == null) {
+        setState(() => _bytes = decoded);
+      }
+    });
+  }
+
+  static Future<Uint8List?> _fetchAvatarBytes(String avatarUrl) async {
+    try {
+      final dataUri = await client.publicShowcase.getAvatarDataUri(avatarUrl);
+      if (dataUri == null) return null;
+      final comma = dataUri.indexOf(',');
+      if (comma == -1) return null;
+      return base64Decode(dataUri.substring(comma + 1));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget _buildInitials() {
+    final trimmed = widget.displayName.trim();
+    final parts = trimmed.split(RegExp(r'\s+'));
     final initials = parts.length >= 2
         ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
-        : (displayName.trim().isNotEmpty
-              ? displayName
-                    .trim()
-                    .substring(0, math.min(2, displayName.trim().length))
-                    .toUpperCase()
+        : (trimmed.isNotEmpty
+              ? trimmed.substring(0, math.min(2, trimmed.length)).toUpperCase()
               : 'GQ');
     return Container(
-      width: size,
-      height: size,
+      width: widget.size,
+      height: widget.size,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            bg ?? GqColors.emerald,
+            widget.bg ?? GqColors.emerald,
             GqColors.forestDeep,
           ],
           begin: Alignment.topLeft,
@@ -264,11 +396,42 @@ class UserAvatar extends StatelessWidget {
         initials,
         style: TextStyle(
           color: Colors.white,
-          fontSize: size * 0.36,
+          fontSize: widget.size * 0.36,
           fontWeight: FontWeight.w700,
         ),
       ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = widget.previewBytes ?? _bytes;
+    if (bytes != null) {
+      return ClipOval(
+        child: Image.memory(
+          bytes,
+          width: widget.size,
+          height: widget.size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _buildInitials(),
+        ),
+      );
+    }
+
+    final url = widget.avatarUrl?.trim() ?? '';
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return ClipOval(
+        child: Image.network(
+          url,
+          width: widget.size,
+          height: widget.size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _buildInitials(),
+        ),
+      );
+    }
+
+    return _buildInitials();
   }
 }
 
@@ -292,6 +455,8 @@ class StatKpiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GqSurfaceCard(
       padding: const EdgeInsets.all(18),
+      enableTilt3D: true,
+      enableSheen: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -318,7 +483,7 @@ class StatKpiCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Text(
+          GqAnimatedValueText(
             value,
             style: GqTheme.mono(
               fontSize: 24,
@@ -364,12 +529,36 @@ class SectionHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                eyebrow.toUpperCase(),
-                style: GqTheme.mono(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: GqColors.emerald,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: GqColors.mintWash,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: GqColors.mintBorder.withValues(alpha: 0.7),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.eco_rounded,
+                      size: 12,
+                      color: GqColors.forestMid,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      eyebrow.toUpperCase(),
+                      style: GqTheme.mono(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: GqColors.forestMid,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 6),
@@ -425,13 +614,16 @@ class EmptyStateView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: GqColors.mintWash,
-                borderRadius: BorderRadius.circular(16),
+            GqAmbientIcon(
+              amplitude: 4,
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: GqColors.mintWash,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(icon, size: 32, color: GqColors.forestMid),
               ),
-              child: Icon(icon, size: 32, color: GqColors.emerald),
             ),
             const SizedBox(height: 14),
             Text(title, style: Theme.of(context).textTheme.titleLarge),
@@ -676,31 +868,45 @@ class SimpleBarChart extends StatelessWidget {
                     Flexible(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          final h = p.count == 0
+                          final targetH = p.count == 0
                               ? 6.0
                               : math.max(
                                   10.0,
                                   constraints.maxHeight * (p.count / maxVal),
                                 );
+                          final disableMotion = MediaQuery.disableAnimationsOf(
+                            context,
+                          );
                           return Align(
                             alignment: Alignment.bottomCenter,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 450),
-                              width: double.infinity,
-                              height: h,
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    p.count == 0
-                                        ? GqColors.border
-                                        : barColor.withValues(alpha: 0.72),
-                                    p.count == 0 ? GqColors.border : barColor,
-                                  ],
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                ),
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(8),
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween<double>(
+                                begin: disableMotion ? targetH : 4.0,
+                                end: targetH,
+                              ),
+                              duration: disableMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 850),
+                              curve: Curves.easeOutCubic,
+                              builder: (_, h, _) => Container(
+                                width: double.infinity,
+                                height: h,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      p.count == 0
+                                          ? GqColors.border
+                                          : GqColors.emeraldBright.withValues(
+                                              alpha: 0.85,
+                                            ),
+                                      p.count == 0 ? GqColors.border : barColor,
+                                    ],
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                  ),
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(9),
+                                  ),
                                 ),
                               ),
                             ),

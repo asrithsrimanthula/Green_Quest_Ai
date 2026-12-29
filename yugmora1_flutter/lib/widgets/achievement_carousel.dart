@@ -447,6 +447,7 @@ class _AchievementCard extends StatelessWidget {
                     children: [
                       UserAvatar(
                         displayName: item.userDisplayName,
+                        avatarUrl: item.avatarUrl,
                         size: 28,
                       ),
                       const SizedBox(width: 8),

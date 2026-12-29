@@ -18,6 +18,9 @@ import hashlib
 import io
 import json
 import os
+import smtplib
+import ssl
+from email.message import EmailMessage
 from typing import Any
 
 import numpy as np
@@ -340,10 +343,83 @@ async def verify(request: Request) -> JSONResponse:
     )
 
 
+async def send_email(request: Request) -> JSONResponse:
+    provided_key = request.headers.get("X-AI-Service-Key", "")
+    if API_KEY and provided_key != API_KEY:
+        return JSONResponse({"error": "Unauthorized"}, status_code=401)
+
+    try:
+        payload: dict[str, Any] = await request.json()
+    except Exception:
+        return JSONResponse({"error": "Invalid JSON payload"}, status_code=400)
+
+    sender_email = str(
+        payload.get("sender_email")
+        or os.environ.get("GREENQUEST_GMAIL_USER", "")
+    ).strip()
+    app_password = str(
+        payload.get("app_password")
+        or os.environ.get("GREENQUEST_GMAIL_APP_PASSWORD", "")
+    ).strip().replace(" ", "")
+    to_email = str(payload.get("to_email") or "").strip()
+    subject = str(payload.get("subject") or "").strip()
+    text_body = str(payload.get("text_body") or "").strip()
+    html_body = str(payload.get("html_body") or "").strip()
+
+    if not sender_email or not app_password:
+        return JSONResponse(
+            {
+                "sent": False,
+                "smtp_configured": False,
+                "error": "Gmail SMTP sender credentials are not configured.",
+            },
+            status_code=503,
+        )
+
+    if not to_email or not subject or not text_body:
+        return JSONResponse(
+            {"sent": False, "error": "Missing to_email, subject, or text_body."},
+            status_code=400,
+        )
+
+    msg = EmailMessage()
+    msg["From"] = f"GreenQuest AI <{sender_email}>"
+    msg["To"] = to_email
+    msg["Subject"] = subject
+    msg.set_content(text_body)
+    if html_body:
+        msg.add_alternative(html_body, subtype="html")
+
+    try:
+        context = ssl.create_default_context()
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=15) as server:
+            server.ehlo()
+            server.starttls(context=context)
+            server.ehlo()
+            server.login(sender_email, app_password)
+            server.send_message(msg)
+        return JSONResponse({"sent": True, "smtp_configured": True})
+    except smtplib.SMTPAuthenticationError:
+        return JSONResponse(
+            {
+                "sent": False,
+                "smtp_configured": True,
+                "error": "Gmail authentication failed. Please verify your Gmail address and 16-character Google App Password.",
+            },
+            status_code=502,
+        )
+    except Exception as exc:
+        return JSONResponse(
+            {"sent": False, "smtp_configured": True, "error": f"SMTP error: {exc}"},
+            status_code=502,
+        )
+
+
 app = Starlette(
     routes=[
         Route("/health", health, methods=["GET"]),
         Route("/verify", verify, methods=["POST"]),
+        Route("/send-email", send_email, methods=["POST"]),
     ]
 )
 

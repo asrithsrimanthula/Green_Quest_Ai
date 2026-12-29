@@ -4,6 +4,7 @@ import 'package:yugmora1_client/yugmora1_client.dart';
 
 import '../client.dart';
 import '../theme/gq_theme.dart';
+import '../widgets/gq_motion.dart';
 import '../widgets/gq_widgets.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -61,7 +62,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return const GqPageSkeleton(cardCount: 4);
     }
     if (_error != null || _data == null) {
       return Center(
@@ -96,7 +97,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildWelcomeBanner(p, d),
+                GqPageEntrance(child: _buildWelcomeBanner(p, d)),
                 const SizedBox(height: 22),
                 LayoutBuilder(
                   builder: (context, constraints) {
@@ -112,42 +113,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       children: [
                         SizedBox(
                           width: w,
-                          child: StatKpiCard(
-                            label: 'Total XP',
-                            value: '${p.totalXp}',
-                            icon: Icons.bolt_rounded,
-                            accent: GqColors.emerald,
-                            subtext: 'Lvl ${p.level}',
+                          child: GqStaggeredItem(
+                            index: 0,
+                            child: StatKpiCard(
+                              label: 'Total XP',
+                              value: '${p.totalXp}',
+                              icon: Icons.bolt_rounded,
+                              accent: GqColors.emerald,
+                              subtext: 'Lvl ${p.level}',
+                            ),
                           ),
                         ),
                         SizedBox(
                           width: w,
-                          child: StatKpiCard(
-                            label: 'Current Streak',
-                            value: '${p.currentStreak}d',
-                            icon: Icons.local_fire_department_rounded,
-                            accent: GqColors.orange,
-                            subtext: 'Best ${p.longestStreak}d',
+                          child: GqStaggeredItem(
+                            index: 1,
+                            child: StatKpiCard(
+                              label: 'Current Streak',
+                              value: '${p.currentStreak}d',
+                              icon: Icons.local_fire_department_rounded,
+                              accent: GqColors.orange,
+                              subtext: 'Best ${p.longestStreak}d',
+                            ),
                           ),
                         ),
                         SizedBox(
                           width: w,
-                          child: StatKpiCard(
-                            label: 'Completed',
-                            value: '${p.completedCount}',
-                            icon: Icons.check_circle_rounded,
-                            accent: GqColors.forestMid,
-                            subtext: '${d.pendingCount} pending',
+                          child: GqStaggeredItem(
+                            index: 2,
+                            child: StatKpiCard(
+                              label: 'Completed',
+                              value: '${p.completedCount}',
+                              icon: Icons.check_circle_rounded,
+                              accent: GqColors.forestMid,
+                              subtext: '${d.pendingCount} pending',
+                            ),
                           ),
                         ),
                         SizedBox(
                           width: w,
-                          child: StatKpiCard(
-                            label: 'Global Rank',
-                            value: '#${d.currentRank}',
-                            icon: Icons.emoji_events_rounded,
-                            accent: GqColors.amber,
-                            subtext: '${earnedBadges.length} badges',
+                          child: GqStaggeredItem(
+                            index: 3,
+                            child: StatKpiCard(
+                              label: 'Global Rank',
+                              value: '#${d.currentRank}',
+                              icon: Icons.emoji_events_rounded,
+                              accent: GqColors.amber,
+                              subtext: '${earnedBadges.length} badges',
+                            ),
                           ),
                         ),
                       ],
@@ -181,17 +194,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildWelcomeBanner(UserProfile p, DashboardSummaryDto d) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [GqColors.forestDeep, GqColors.forestMid],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-      ),
+    return GqAnimatedGradientHeader(
+      padding: const EdgeInsets.all(26),
+      borderRadius: BorderRadius.circular(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -204,7 +209,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  UserAvatar(displayName: p.displayName, size: 52),
+                  UserAvatar(
+                    displayName: p.displayName,
+                    avatarUrl: p.avatarUrl,
+                    size: 52,
+                  ),
                   const SizedBox(width: 14),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,8 +253,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     onPressed: widget.onOpenProfile,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
+                      backgroundColor: Colors.white.withValues(alpha: 0.14),
                       side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.3),
+                        color: Colors.white.withValues(alpha: 0.42),
                       ),
                     ),
                     icon: const Icon(Icons.person_rounded, size: 17),
@@ -277,14 +287,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: d.levelProgressRatio,
-              minHeight: 10,
-              backgroundColor: Colors.white.withValues(alpha: 0.16),
-              valueColor: const AlwaysStoppedAnimation(GqColors.sproutLime),
-            ),
+          GqAnimatedProgressBar(
+            value: d.levelProgressRatio,
+            height: 11,
+            trackColor: Colors.white.withValues(alpha: 0.16),
+            gradientColors: const [
+              GqColors.emeraldBright,
+              GqColors.sproutLime,
+            ],
           ),
         ],
       ),
@@ -436,6 +446,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         // Prominent Leaderboard Preview immediately after login
         GqSurfaceCard(
+          enableSheen: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -496,7 +507,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ),
                       ),
-                      UserAvatar(displayName: row.displayName, size: 30),
+                      UserAvatar(
+                        displayName: row.displayName,
+                        avatarUrl: row.avatarUrl,
+                        size: 30,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -561,40 +576,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   runSpacing: 10,
                   children: [
                     for (final b in earnedBadges)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: GqColors.fromHex(
-                            b.badge.colorHex,
-                          ).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
+                      GqGlowHighlight(
+                        glowColor: GqColors.fromHex(b.badge.colorHex),
+                        borderRadius: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
                             color: GqColors.fromHex(
                               b.badge.colorHex,
-                            ).withValues(alpha: 0.35),
+                            ).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: GqColors.fromHex(
+                                b.badge.colorHex,
+                              ).withValues(alpha: 0.35),
+                            ),
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              GqColors.iconFromName(b.badge.iconName),
-                              size: 16,
-                              color: GqColors.fromHex(b.badge.colorHex),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              b.badge.title,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: GqColors.ink,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                GqColors.iconFromName(b.badge.iconName),
+                                size: 16,
+                                color: GqColors.fromHex(b.badge.colorHex),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 6),
+                              Text(
+                                b.badge.title,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: GqColors.ink,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                   ],
@@ -678,58 +697,48 @@ class _CompactChallengeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = item.challenge;
-    return Material(
+    return GqSurfaceCard(
+      onTap: onTap,
       color: GqColors.paper,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: GqColors.border),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  c.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: GqColors.forestDeep,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    DifficultyChip(difficulty: c.difficulty),
                     Text(
-                      c.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      '${c.categoryName} • ~${c.estimatedMinutes} min',
                       style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                        color: GqColors.forestDeep,
+                        fontSize: 11.5,
+                        color: GqColors.inkSubtle,
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        DifficultyChip(difficulty: c.difficulty),
-                        Text(
-                          '${c.categoryName} • ~${c.estimatedMinutes} min',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: GqColors.inkSubtle,
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 10),
-              XpPill(xp: c.xpReward),
-            ],
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 10),
+          XpPill(xp: c.xpReward),
+        ],
       ),
     );
   }

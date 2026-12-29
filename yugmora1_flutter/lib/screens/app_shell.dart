@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:serverpod_auth_idp_flutter/serverpod_auth_idp_flutter.dart'
@@ -6,6 +8,7 @@ import 'package:yugmora1_client/yugmora1_client.dart';
 
 import '../client.dart';
 import '../theme/gq_theme.dart';
+import '../widgets/gq_motion.dart';
 import '../widgets/gq_widgets.dart';
 import 'admin_screen.dart';
 import 'analytics_screen.dart';
@@ -122,14 +125,40 @@ class _GreenQuestAppShellState extends State<GreenQuestAppShell> {
     final isDesktop = width >= 940;
     final isAdmin = _profile?.isAdmin ?? false;
 
+    final disableMotion = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
       appBar: _tab == GqTab.auth
           ? null
           : PreferredSize(
-              preferredSize: const Size.fromHeight(66),
+              preferredSize: const Size.fromHeight(68),
               child: _buildTopNav(isDesktop, isAdmin),
             ),
-      body: _buildBody(),
+      body: AnimatedSwitcher(
+        duration: disableMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, anim) {
+          if (disableMotion) return child;
+          return FadeTransition(
+            opacity: anim,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.015),
+                end: Offset.zero,
+              ).animate(anim),
+              child: child,
+            ),
+          );
+        },
+        child: KeyedSubtree(
+          key: ValueKey(_tab),
+          child: _tab == GqTab.home || _tab == GqTab.auth
+              ? _buildBody()
+              : GqSoftBackdrop(child: _buildBody()),
+        ),
+      ),
       bottomNavigationBar: (!isDesktop && _tab != GqTab.auth)
           ? _buildBottomNav(isAdmin)
           : null,
@@ -137,117 +166,149 @@ class _GreenQuestAppShellState extends State<GreenQuestAppShell> {
   }
 
   Widget _buildTopNav(bool isDesktop, bool isAdmin) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: GqColors.surface,
-        border: Border(bottom: BorderSide(color: GqColors.border)),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1280),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  InkWell(
-                    onTap: () => _navigate(GqTab.home),
-                    borderRadius: BorderRadius.circular(10),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                      child: GreenQuestLogo(size: 32),
-                    ),
-                  ),
-                  if (isDesktop) ...[
-                    const SizedBox(width: 28),
-                    _NavButton(
-                      'Home',
-                      _tab == GqTab.home,
-                      () => _navigate(GqTab.home),
-                    ),
-                    _NavButton(
-                      'Challenges',
-                      _tab == GqTab.challenges,
-                      () => _navigate(GqTab.challenges),
-                    ),
-                    _NavButton(
-                      'Upload Evidence',
-                      _tab == GqTab.upload,
-                      () => _navigate(GqTab.upload),
-                    ),
-                    _NavButton(
-                      'Leaderboard',
-                      _tab == GqTab.leaderboard,
-                      () => _navigate(GqTab.leaderboard),
-                    ),
-                    _NavButton(
-                      'Analytics',
-                      _tab == GqTab.analytics,
-                      () => _navigate(GqTab.analytics),
-                    ),
-                    if (_isAuthenticated)
-                      _NavButton(
-                        'Dashboard',
-                        _tab == GqTab.dashboard,
-                        () => _navigate(GqTab.dashboard),
-                      ),
-                    if (isAdmin)
-                      _NavButton(
-                        'Admin',
-                        _tab == GqTab.admin,
-                        () => _navigate(GqTab.admin),
-                      ),
-                  ],
-                  const Spacer(),
-                  if (_isAuthenticated) ...[
-                    if (_profile != null && isDesktop) ...[
-                      XpPill(xp: _profile!.totalXp),
-                      const SizedBox(width: 10),
-                    ],
-                    InkWell(
-                      onTap: () => _navigate(GqTab.profile),
-                      borderRadius: BorderRadius.circular(999),
-                      child: Row(
-                        children: [
-                          UserAvatar(
-                            displayName: _profile?.displayName ?? 'Eco',
-                            size: 34,
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                Colors.white.withValues(alpha: 0.78),
+                GqColors.paper.withValues(alpha: 0.68),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border(
+              bottom: BorderSide(
+                color: Colors.white.withValues(alpha: 0.85),
+                width: 1.2,
+              ),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: GqColors.forestMid.withValues(alpha: 0.08),
+                blurRadius: 20,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1280),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    children: [
+                      InkWell(
+                        onTap: () => _navigate(GqTab.home),
+                        borderRadius: BorderRadius.circular(10),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: 6,
+                            horizontal: 4,
                           ),
-                          if (isDesktop && _profile != null) ...[
-                            const SizedBox(width: 8),
-                            Text(
-                              _profile!.displayName,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13.5,
-                                color: GqColors.forestDeep,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ] else ...[
-                    if (isDesktop)
-                      TextButton(
-                        onPressed: () => _navigate(GqTab.auth),
-                        child: const Text('Sign In'),
-                      ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      onPressed: () =>
-                          _navigate(GqTab.auth, registerMode: true),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 10,
+                          child: GreenQuestLogo(size: 32),
                         ),
                       ),
-                      child: const Text('Create Account'),
-                    ),
-                  ],
-                ],
+                      if (isDesktop) ...[
+                        const SizedBox(width: 28),
+                        _NavButton(
+                          'Home',
+                          _tab == GqTab.home,
+                          () => _navigate(GqTab.home),
+                        ),
+                        _NavButton(
+                          'Challenges',
+                          _tab == GqTab.challenges,
+                          () => _navigate(GqTab.challenges),
+                        ),
+                        _NavButton(
+                          'Upload Evidence',
+                          _tab == GqTab.upload,
+                          () => _navigate(GqTab.upload),
+                        ),
+                        _NavButton(
+                          'Leaderboard',
+                          _tab == GqTab.leaderboard,
+                          () => _navigate(GqTab.leaderboard),
+                        ),
+                        _NavButton(
+                          'Analytics',
+                          _tab == GqTab.analytics,
+                          () => _navigate(GqTab.analytics),
+                        ),
+                        if (_isAuthenticated)
+                          _NavButton(
+                            'Dashboard',
+                            _tab == GqTab.dashboard,
+                            () => _navigate(GqTab.dashboard),
+                          ),
+                        if (isAdmin)
+                          _NavButton(
+                            'Admin',
+                            _tab == GqTab.admin,
+                            () => _navigate(GqTab.admin),
+                          ),
+                      ],
+                      const Spacer(),
+                      if (_isAuthenticated) ...[
+                        if (_profile != null && isDesktop) ...[
+                          XpPill(xp: _profile!.totalXp),
+                          const SizedBox(width: 10),
+                        ],
+                        InkWell(
+                          onTap: () => _navigate(GqTab.profile),
+                          borderRadius: BorderRadius.circular(999),
+                          child: Row(
+                            children: [
+                              UserAvatar(
+                                displayName: _profile?.displayName ?? 'Eco',
+                                avatarUrl: _profile?.avatarUrl,
+                                size: 34,
+                              ),
+                              if (isDesktop && _profile != null) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  _profile!.displayName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13.5,
+                                    color: GqColors.forestDeep,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ] else ...[
+                        if (isDesktop)
+                          TextButton(
+                            onPressed: () => _navigate(GqTab.auth),
+                            child: const Text('Sign In'),
+                          ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: () =>
+                              _navigate(GqTab.auth, registerMode: true),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: GqColors.forestMid,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 11,
+                            ),
+                          ),
+                          child: const Text('Create Account'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -308,11 +369,17 @@ class _GreenQuestAppShellState extends State<GreenQuestAppShell> {
     ];
     final currentIndex = tabOrder.indexOf(_tab);
 
-    return NavigationBar(
-      selectedIndex: currentIndex == -1 ? 0 : currentIndex,
-      onDestinationSelected: (i) => _navigate(tabOrder[i]),
-      backgroundColor: GqColors.surface,
-      destinations: destinations,
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: NavigationBar(
+          selectedIndex: currentIndex == -1 ? 0 : currentIndex,
+          onDestinationSelected: (i) => _navigate(tabOrder[i]),
+          backgroundColor: Colors.white.withValues(alpha: 0.76),
+          indicatorColor: GqColors.mintWash,
+          destinations: destinations,
+        ),
+      ),
     );
   }
 
@@ -395,22 +462,45 @@ class _NavButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          foregroundColor: active ? GqColors.emerald : GqColors.inkMuted,
-          backgroundColor: active ? GqColors.mintWash : Colors.transparent,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-            fontSize: 13.5,
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+            decoration: BoxDecoration(
+              gradient: active
+                  ? const LinearGradient(
+                      colors: [GqColors.forestMid, GqColors.emeraldBright],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: active
+                  ? [
+                      BoxShadow(
+                        color: GqColors.emeraldBright.withValues(alpha: 0.28),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: active ? Colors.white : GqColors.inkMuted,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                fontSize: 13.5,
+              ),
+            ),
           ),
         ),
       ),

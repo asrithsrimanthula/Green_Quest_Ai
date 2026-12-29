@@ -872,6 +872,54 @@ class Endpoints extends _is.EndpointDispatch {
                     params['challengeId'],
                   ),
         ),
+        'myRegisteredChallengeIds': _is.MethodConnector(
+          name: 'myRegisteredChallengeIds',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['challenge'] as _ikqufiu3.ChallengeEndpoint)
+                  .myRegisteredChallengeIds(session),
+        ),
+        'registerForChallenge': _is.MethodConnector(
+          name: 'registerForChallenge',
+          params: {
+            'challengeId': _is.ParameterDescription(
+              name: 'challengeId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['challenge'] as _ikqufiu3.ChallengeEndpoint)
+                  .registerForChallenge(
+                    session,
+                    params['challengeId'],
+                  ),
+        ),
+        'unregisterFromChallenge': _is.MethodConnector(
+          name: 'unregisterFromChallenge',
+          params: {
+            'challengeId': _is.ParameterDescription(
+              name: 'challengeId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['challenge'] as _ikqufiu3.ChallengeEndpoint)
+                  .unregisterFromChallenge(
+                    session,
+                    params['challengeId'],
+                  ),
+        ),
       },
     );
     connectors['gamification'] = _is.EndpointConnector(
@@ -1018,6 +1066,63 @@ class Endpoints extends _is.EndpointDispatch {
                         params['username'],
                       ),
         ),
+        'createAvatarUpload': _is.MethodConnector(
+          name: 'createAvatarUpload',
+          params: {
+            'fileName': _is.ParameterDescription(
+              name: 'fileName',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'contentType': _is.ParameterDescription(
+              name: 'contentType',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['gamification'] as _ihtekao7.GamificationEndpoint)
+                      .createAvatarUpload(
+                        session,
+                        fileName: params['fileName'],
+                        contentType: params['contentType'],
+                      ),
+        ),
+        'setAvatar': _is.MethodConnector(
+          name: 'setAvatar',
+          params: {
+            'storagePath': _is.ParameterDescription(
+              name: 'storagePath',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['gamification'] as _ihtekao7.GamificationEndpoint)
+                      .setAvatar(
+                        session,
+                        storagePath: params['storagePath'],
+                      ),
+        ),
+        'removeAvatar': _is.MethodConnector(
+          name: 'removeAvatar',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['gamification'] as _ihtekao7.GamificationEndpoint)
+                      .removeAvatar(session),
+        ),
         'leaderboardUpdates': _is.MethodStreamConnector(
           name: 'leaderboardUpdates',
           params: {},
@@ -1037,6 +1142,190 @@ class Endpoints extends _is.EndpointDispatch {
       name: 'gqAuth',
       endpoint: endpoints['gqAuth']!,
       methodConnectors: {
+        'isGmailConfigured': _is.MethodConnector(
+          name: 'isGmailConfigured',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['gqAuth'] as _i9g5p3oz.GqAuthEndpoint)
+                  .isGmailConfigured(session),
+        ),
+        'sendRegistrationCode': _is.MethodConnector(
+          name: 'sendRegistrationCode',
+          params: {
+            'fullName': _is.ParameterDescription(
+              name: 'fullName',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'email': _is.ParameterDescription(
+              name: 'email',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'password': _is.ParameterDescription(
+              name: 'password',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['gqAuth'] as _i9g5p3oz.GqAuthEndpoint)
+                  .sendRegistrationCode(
+                    session,
+                    fullName: params['fullName'],
+                    email: params['email'],
+                    password: params['password'],
+                  ),
+        ),
+        'completeRegistration': _is.MethodConnector(
+          name: 'completeRegistration',
+          params: {
+            'fullName': _is.ParameterDescription(
+              name: 'fullName',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'email': _is.ParameterDescription(
+              name: 'email',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'password': _is.ParameterDescription(
+              name: 'password',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'verificationCode': _is.ParameterDescription(
+              name: 'verificationCode',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'college': _is.ParameterDescription(
+              name: 'college',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'community': _is.ParameterDescription(
+              name: 'community',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['gqAuth'] as _i9g5p3oz.GqAuthEndpoint)
+                  .completeRegistration(
+                    session,
+                    fullName: params['fullName'],
+                    email: params['email'],
+                    password: params['password'],
+                    verificationCode: params['verificationCode'],
+                    college: params['college'],
+                    community: params['community'],
+                  ),
+        ),
+        'sendLoginCode': _is.MethodConnector(
+          name: 'sendLoginCode',
+          params: {
+            'email': _is.ParameterDescription(
+              name: 'email',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['gqAuth'] as _i9g5p3oz.GqAuthEndpoint)
+                  .sendLoginCode(
+                    session,
+                    email: params['email'],
+                  ),
+        ),
+        'loginWithCode': _is.MethodConnector(
+          name: 'loginWithCode',
+          params: {
+            'email': _is.ParameterDescription(
+              name: 'email',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'verificationCode': _is.ParameterDescription(
+              name: 'verificationCode',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['gqAuth'] as _i9g5p3oz.GqAuthEndpoint)
+                  .loginWithCode(
+                    session,
+                    email: params['email'],
+                    verificationCode: params['verificationCode'],
+                  ),
+        ),
+        'sendPasswordResetCode': _is.MethodConnector(
+          name: 'sendPasswordResetCode',
+          params: {
+            'email': _is.ParameterDescription(
+              name: 'email',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['gqAuth'] as _i9g5p3oz.GqAuthEndpoint)
+                  .sendPasswordResetCode(
+                    session,
+                    email: params['email'],
+                  ),
+        ),
+        'completePasswordReset': _is.MethodConnector(
+          name: 'completePasswordReset',
+          params: {
+            'email': _is.ParameterDescription(
+              name: 'email',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'verificationCode': _is.ParameterDescription(
+              name: 'verificationCode',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'newPassword': _is.ParameterDescription(
+              name: 'newPassword',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['gqAuth'] as _i9g5p3oz.GqAuthEndpoint)
+                  .completePasswordReset(
+                    session,
+                    email: params['email'],
+                    verificationCode: params['verificationCode'],
+                    newPassword: params['newPassword'],
+                  ),
+        ),
         'register': _is.MethodConnector(
           name: 'register',
           params: {
@@ -1170,6 +1459,27 @@ class Endpoints extends _is.EndpointDispatch {
                   (endpoints['publicShowcase']
                           as _ivs2xiaa.PublicShowcaseEndpoint)
                       .getPublicStats(session),
+        ),
+        'getAvatarDataUri': _is.MethodConnector(
+          name: 'getAvatarDataUri',
+          params: {
+            'avatarUrl': _is.ParameterDescription(
+              name: 'avatarUrl',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['publicShowcase']
+                          as _ivs2xiaa.PublicShowcaseEndpoint)
+                      .getAvatarDataUri(
+                        session,
+                        params['avatarUrl'],
+                      ),
         ),
       },
     );

@@ -621,6 +621,30 @@ class EndpointChallenge extends _isc.EndpointRef {
         'getChallenge',
         {'challengeId': challengeId},
       );
+
+  /// Returns challenge IDs the signed-in user has applied/registered for.
+  _ida.Future<List<int>> myRegisteredChallengeIds() =>
+      caller.callServerEndpoint<List<int>>(
+        'challenge',
+        'myRegisteredChallengeIds',
+        {},
+      );
+
+  /// Applies/registers the signed-in user for an active challenge.
+  _ida.Future<bool> registerForChallenge(int challengeId) =>
+      caller.callServerEndpoint<bool>(
+        'challenge',
+        'registerForChallenge',
+        {'challengeId': challengeId},
+      );
+
+  /// Withdraws registration if no evidence has been submitted yet.
+  _ida.Future<bool> unregisterFromChallenge(int challengeId) =>
+      caller.callServerEndpoint<bool>(
+        'challenge',
+        'unregisterFromChallenge',
+        {'challengeId': challengeId},
+      );
 }
 
 /// Dashboard, XP/badges, leaderboard, real-time updates, profile & friends.
@@ -704,6 +728,36 @@ class EndpointGamification extends _isc.EndpointRef {
         'addFriendByUsername',
         {'username': username},
       );
+
+  /// Issues a user-scoped upload description for a profile picture (DP).
+  _ida.Future<_ipe68vkr.UploadInitDto> createAvatarUpload({
+    required String fileName,
+    required String contentType,
+  }) => caller.callServerEndpoint<_ipe68vkr.UploadInitDto>(
+    'gamification',
+    'createAvatarUpload',
+    {
+      'fileName': fileName,
+      'contentType': contentType,
+    },
+  );
+
+  /// Finalizes an uploaded profile picture (DP) and updates `avatarUrl`.
+  _ida.Future<_if0v09xp.UserProfile> setAvatar({
+    required String storagePath,
+  }) => caller.callServerEndpoint<_if0v09xp.UserProfile>(
+    'gamification',
+    'setAvatar',
+    {'storagePath': storagePath},
+  );
+
+  /// Removes the caller's profile picture (DP) and restores initials.
+  _ida.Future<_if0v09xp.UserProfile> removeAvatar() =>
+      caller.callServerEndpoint<_if0v09xp.UserProfile>(
+        'gamification',
+        'removeAvatar',
+        {},
+      );
 }
 
 /// Direct account registration & password sign-in backed by Serverpod's
@@ -719,7 +773,89 @@ class EndpointGqAuth extends _isc.EndpointRef {
   @override
   String get name => 'gqAuth';
 
-  /// Registers a new user account, hashes the password with Serverpod's
+  _ida.Future<bool> isGmailConfigured() => caller.callServerEndpoint<bool>(
+    'gqAuth',
+    'isGmailConfigured',
+    {},
+  );
+
+  _ida.Future<Map<String, bool>> sendRegistrationCode({
+    required String fullName,
+    required String email,
+    required String password,
+  }) => caller.callServerEndpoint<Map<String, bool>>(
+    'gqAuth',
+    'sendRegistrationCode',
+    {
+      'fullName': fullName,
+      'email': email,
+      'password': password,
+    },
+  );
+
+  _ida.Future<_iacc.AuthSuccess> completeRegistration({
+    required String fullName,
+    required String email,
+    required String password,
+    required String verificationCode,
+    String? college,
+    String? community,
+  }) => caller.callServerEndpoint<_iacc.AuthSuccess>(
+    'gqAuth',
+    'completeRegistration',
+    {
+      'fullName': fullName,
+      'email': email,
+      'password': password,
+      'verificationCode': verificationCode,
+      'college': college,
+      'community': community,
+    },
+  );
+
+  _ida.Future<Map<String, bool>> sendLoginCode({
+    required String email,
+  }) => caller.callServerEndpoint<Map<String, bool>>(
+    'gqAuth',
+    'sendLoginCode',
+    {'email': email},
+  );
+
+  _ida.Future<_iacc.AuthSuccess> loginWithCode({
+    required String email,
+    required String verificationCode,
+  }) => caller.callServerEndpoint<_iacc.AuthSuccess>(
+    'gqAuth',
+    'loginWithCode',
+    {
+      'email': email,
+      'verificationCode': verificationCode,
+    },
+  );
+
+  _ida.Future<Map<String, bool>> sendPasswordResetCode({
+    required String email,
+  }) => caller.callServerEndpoint<Map<String, bool>>(
+    'gqAuth',
+    'sendPasswordResetCode',
+    {'email': email},
+  );
+
+  _ida.Future<_iacc.AuthSuccess> completePasswordReset({
+    required String email,
+    required String verificationCode,
+    required String newPassword,
+  }) => caller.callServerEndpoint<_iacc.AuthSuccess>(
+    'gqAuth',
+    'completePasswordReset',
+    {
+      'email': email,
+      'verificationCode': verificationCode,
+      'newPassword': newPassword,
+    },
+  );
+
+  /// Registers a new user account, hashes the password with PBKDF2-HMAC-SHA256,
   /// `EmailIdp` pepper/hasher, creates the GreenQuest profile & streak, and
   /// returns a real Serverpod JWT [AuthSuccess] session.
   _ida.Future<_iacc.AuthSuccess> register({
@@ -787,6 +923,14 @@ class EndpointPublicShowcase extends _isc.EndpointRef {
     'getPublicLeaderboardPreview',
     {'limit': limit},
   );
+
+  /// Returns a base64 data URI for a profile picture (DP) if accessible.
+  _ida.Future<String?> getAvatarDataUri(String avatarUrl) =>
+      caller.callServerEndpoint<String?>(
+        'publicShowcase',
+        'getAvatarDataUri',
+        {'avatarUrl': avatarUrl},
+      );
 
   /// Returns honest high-level platform stats for the landing page hero/about.
   _ida.Future<Map<String, int>> getPublicStats() =>

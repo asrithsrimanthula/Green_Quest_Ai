@@ -1,9 +1,13 @@
+import 'dart:typed_data';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:yugmora1_client/yugmora1_client.dart';
 
 import '../client.dart';
 import '../theme/gq_theme.dart';
+import '../utils/web_image_picker.dart';
+import '../widgets/gq_motion.dart';
 import '../widgets/gq_widgets.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -21,9 +25,14 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  static const int _maxAvatarBytes = 4 * 1024 * 1024;
+
   ProfileOverviewDto? _overview;
   List<SubmissionDetailDto> _submissions = [];
   bool _loading = true;
+  bool _avatarBusy = false;
+  Uint8List? _avatarPreviewBytes;
+  String? _avatarError;
   String? _error;
 
   @override
@@ -53,6 +62,110 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() {
         _error = '$e';
         _loading = false;
+      });
+    }
+  }
+
+  Future<void> _pickAndUploadAvatar() async {
+    if (_avatarBusy || _overview == null) return;
+    final file = await pickImageFile();
+    if (file == null || !mounted) return;
+    if (file.bytes.length > _maxAvatarBytes) {
+      setState(
+        () => _avatarError = 'Please choose an image smaller than 4 MB.',
+      );
+      return;
+    }
+
+    final previousUrl = _overview!.profile.avatarUrl;
+    setState(() {
+      _avatarBusy = true;
+      _avatarError = null;
+      _avatarPreviewBytes = file.bytes;
+    });
+
+    try {
+      final init = await client.gamification.createAvatarUpload(
+        fileName: file.name,
+        contentType: file.contentType,
+      );
+      final uploader = FileUploader(init.uploadDescription);
+      final uploaded = await uploader.uploadByteData(
+        file.bytes.buffer.asByteData(
+          file.bytes.offsetInBytes,
+          file.bytes.lengthInBytes,
+        ),
+      );
+      if (!uploaded) {
+        throw Exception('Upload did not complete. Please try again.');
+      }
+
+      final updatedProfile = await client.gamification.setAvatar(
+        storagePath: init.storagePath,
+      );
+      if (previousUrl != null && previousUrl.isNotEmpty) {
+        UserAvatar.evictCache(previousUrl);
+      }
+      if (updatedProfile.avatarUrl != null &&
+          updatedProfile.avatarUrl!.isNotEmpty) {
+        UserAvatar.primeCache(updatedProfile.avatarUrl!, file.bytes);
+      }
+
+      if (!mounted) return;
+      final o = _overview!;
+      setState(() {
+        _overview = o.copyWith(profile: updatedProfile);
+        _avatarPreviewBytes = null;
+        _avatarBusy = false;
+      });
+      widget.onProfileUpdated();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profile picture (DP) updated!'),
+          backgroundColor: GqColors.emerald,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _avatarError = e is GreenQuestException ? e.message : '$e';
+        _avatarPreviewBytes = null;
+        _avatarBusy = false;
+      });
+    }
+  }
+
+  Future<void> _removeAvatar() async {
+    if (_avatarBusy || _overview == null) return;
+    final previousUrl = _overview!.profile.avatarUrl;
+    setState(() {
+      _avatarBusy = true;
+      _avatarError = null;
+    });
+
+    try {
+      final updatedProfile = await client.gamification.removeAvatar();
+      if (previousUrl != null && previousUrl.isNotEmpty) {
+        UserAvatar.evictCache(previousUrl);
+      }
+      if (!mounted) return;
+      final o = _overview!;
+      setState(() {
+        _overview = o.copyWith(profile: updatedProfile);
+        _avatarPreviewBytes = null;
+        _avatarBusy = false;
+      });
+      widget.onProfileUpdated();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profile picture removed.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _avatarError = e is GreenQuestException ? e.message : '$e';
+        _avatarBusy = false;
       });
     }
   }
@@ -165,7 +278,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const GqPageSkeleton(cardCount: 4);
     if (_error != null || _overview == null) {
       return Center(
         child: Padding(
@@ -197,6 +310,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // Profile Header
               GqSurfaceCard(
                 padding: const EdgeInsets.all(24),
+                enableSheen: true,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -209,7 +323,72 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            UserAvatar(displayName: p.displayName, size: 68),
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: GqColors.emerald.withValues(
+                                        alpha: 0.45,
+                                      ),
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: UserAvatar(
+                                    displayName: p.displayName,
+                                    avatarUrl: p.avatarUrl,
+                                    previewBytes: _avatarPreviewBytes,
+                                    size: 74,
+                                  ),
+                                ),
+                                if (_avatarBusy)
+                                  Positioned.fill(
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.42,
+                                        ),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: const SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.5,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Material(
+                                    color: GqColors.emerald,
+                                    shape: const CircleBorder(),
+                                    elevation: 2,
+                                    child: InkWell(
+                                      customBorder: const CircleBorder(),
+                                      onTap: _avatarBusy
+                                          ? null
+                                          : _pickAndUploadAvatar,
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(7),
+                                        child: Icon(
+                                          Icons.photo_camera_rounded,
+                                          size: 16,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                             const SizedBox(width: 16),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,6 +444,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     ),
                                   ),
                                 ],
+                                if (p.avatarUrl != null &&
+                                    p.avatarUrl!.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  TextButton.icon(
+                                    onPressed: _avatarBusy
+                                        ? null
+                                        : _removeAvatar,
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: GqColors.danger,
+                                      padding: EdgeInsets.zero,
+                                      visualDensity: VisualDensity.compact,
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 14,
+                                    ),
+                                    label: const Text(
+                                      'Remove DP',
+                                      style: TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ],
@@ -289,6 +493,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ],
                     ),
+                    if (_avatarError != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: GqColors.dangerBg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          _avatarError!,
+                          style: const TextStyle(
+                            color: GqColors.danger,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 20),
                     Row(
                       children: [
@@ -310,16 +533,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: o.levelProgressRatio,
-                        minHeight: 9,
-                        backgroundColor: GqColors.surfaceAlt,
-                        valueColor: const AlwaysStoppedAnimation(
-                          GqColors.emerald,
-                        ),
-                      ),
+                    GqAnimatedProgressBar(
+                      value: o.levelProgressRatio,
+                      height: 10,
                     ),
                   ],
                 ),
@@ -395,82 +611,125 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           spacing: 12,
                           runSpacing: 12,
                           children: [
-                            for (final bp in o.badges)
+                            for (var i = 0; i < o.badges.length; i++)
                               SizedBox(
                                 width: w,
-                                child: Container(
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: bp.earned
-                                        ? GqColors.fromHex(
-                                            bp.badge.colorHex,
-                                          ).withValues(alpha: 0.08)
-                                        : GqColors.paper,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: bp.earned
-                                          ? GqColors.fromHex(
-                                              bp.badge.colorHex,
-                                            ).withValues(alpha: 0.4)
-                                          : GqColors.border,
+                                child: GqStaggeredItem(
+                                  index: i,
+                                  child: GqGlowHighlight(
+                                    enabled: o.badges[i].earned,
+                                    glowColor: GqColors.fromHex(
+                                      o.badges[i].badge.colorHex,
                                     ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
+                                    borderRadius: 16,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: o.badges[i].earned
+                                              ? [
+                                                  GqColors.fromHex(
+                                                    o.badges[i].badge.colorHex,
+                                                  ).withValues(alpha: 0.16),
+                                                  Colors.white.withValues(
+                                                    alpha: 0.72,
+                                                  ),
+                                                ]
+                                              : [
+                                                  Colors.white.withValues(
+                                                    alpha: 0.64,
+                                                  ),
+                                                  GqColors.paper.withValues(
+                                                    alpha: 0.50,
+                                                  ),
+                                                ],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        ),
+                                        borderRadius: BorderRadius.circular(18),
+                                        border: Border.all(
+                                          color: o.badges[i].earned
+                                              ? GqColors.fromHex(
+                                                  o.badges[i].badge.colorHex,
+                                                ).withValues(alpha: 0.52)
+                                              : Colors.white.withValues(
+                                                  alpha: 0.85,
+                                                ),
+                                          width: 1.3,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
-                                          Icon(
-                                            GqColors.iconFromName(
-                                              bp.badge.iconName,
-                                            ),
-                                            color: bp.earned
-                                                ? GqColors.fromHex(
-                                                    bp.badge.colorHex,
-                                                  )
-                                                : GqColors.inkSubtle,
-                                            size: 22,
-                                          ),
-                                          const Spacer(),
-                                          if (bp.earned)
-                                            const Icon(
-                                              Icons.verified_rounded,
-                                              size: 16,
-                                              color: GqColors.emerald,
-                                            )
-                                          else
-                                            Text(
-                                              '${bp.currentValue}/${bp.targetValue}',
-                                              style: GqTheme.mono(
-                                                fontSize: 10.5,
-                                                color: GqColors.inkSubtle,
+                                          Row(
+                                            children: [
+                                              Icon(
+                                                GqColors.iconFromName(
+                                                  o.badges[i].badge.iconName,
+                                                ),
+                                                color: o.badges[i].earned
+                                                    ? GqColors.fromHex(
+                                                        o
+                                                            .badges[i]
+                                                            .badge
+                                                            .colorHex,
+                                                      )
+                                                    : GqColors.inkSubtle,
+                                                size: 22,
                                               ),
+                                              const Spacer(),
+                                              if (o.badges[i].earned)
+                                                const Icon(
+                                                  Icons.verified_rounded,
+                                                  size: 16,
+                                                  color: GqColors.emeraldBright,
+                                                )
+                                              else
+                                                Text(
+                                                  '${o.badges[i].currentValue}/${o.badges[i].targetValue}',
+                                                  style: GqTheme.mono(
+                                                    fontSize: 10.5,
+                                                    color: GqColors.inkSubtle,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            o.badges[i].badge.title,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 13.5,
+                                              color: o.badges[i].earned
+                                                  ? GqColors.forestDeep
+                                                  : GqColors.inkMuted,
                                             ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            o.badges[i].badge.description,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              color: GqColors.inkSubtle,
+                                            ),
+                                          ),
+                                          if (!o.badges[i].earned) ...[
+                                            const SizedBox(height: 10),
+                                            GqAnimatedProgressBar(
+                                              value:
+                                                  o.badges[i].targetValue <= 0
+                                                  ? 0
+                                                  : o.badges[i].currentValue /
+                                                        o.badges[i].targetValue,
+                                              height: 6,
+                                            ),
+                                          ],
                                         ],
                                       ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        bp.badge.title,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13.5,
-                                          color: bp.earned
-                                              ? GqColors.forestDeep
-                                              : GqColors.inkMuted,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        bp.badge.description,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: GqColors.inkSubtle,
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),

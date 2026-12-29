@@ -4,6 +4,7 @@ import 'package:yugmora1_client/yugmora1_client.dart';
 
 import '../client.dart';
 import '../theme/gq_theme.dart';
+import '../widgets/gq_motion.dart';
 import '../widgets/gq_widgets.dart';
 
 class AdminScreen extends StatefulWidget {
@@ -481,7 +482,7 @@ class _AdminScreenState extends State<AdminScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const GqPageSkeleton(cardCount: 4);
     if (_error != null || _overview == null) {
       return Center(
         child: Padding(
@@ -569,18 +570,49 @@ class _AdminScreenState extends State<AdminScreen>
                 },
               ),
               const SizedBox(height: 18),
-              TabBar(
-                controller: _tabs,
-                isScrollable: true,
-                labelColor: GqColors.forestDeep,
-                indicatorColor: GqColors.emerald,
-                tabs: const [
-                  Tab(text: 'Moderation Queue'),
-                  Tab(text: 'Challenges'),
-                  Tab(text: 'Users'),
-                  Tab(text: 'Badges'),
-                  Tab(text: 'Audit Trail'),
-                ],
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.68),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.88),
+                    width: 1.3,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: GqColors.forestMid.withValues(alpha: 0.08),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: TabBar(
+                  controller: _tabs,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  dividerColor: Colors.transparent,
+                  labelColor: Colors.white,
+                  unselectedLabelColor: GqColors.inkMuted,
+                  labelStyle: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                  ),
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  indicator: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [GqColors.forestMid, GqColors.emeraldBright],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  tabs: const [
+                    Tab(text: 'Moderation Queue'),
+                    Tab(text: 'Challenges'),
+                    Tab(text: 'Users'),
+                    Tab(text: 'Badges'),
+                    Tab(text: 'Audit Trail'),
+                  ],
+                ),
               ),
               const SizedBox(height: 14),
               Expanded(
@@ -825,7 +857,11 @@ class _AdminScreenState extends State<AdminScreen>
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              UserAvatar(displayName: u.displayName, size: 38),
+              UserAvatar(
+                displayName: u.displayName,
+                avatarUrl: u.avatarUrl,
+                size: 38,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
