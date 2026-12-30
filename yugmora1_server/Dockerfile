@@ -17,10 +17,9 @@ RUN printf '%s\n' \
   > pubspec.yaml
 RUN dart pub get
 
-# Compile the server executable.
+# Compile the server executable (keep bin/main name matching lib/libdartaotmain.so).
 WORKDIR /app/yugmora1_server
 RUN dart build cli --target bin/main.dart --output build
-RUN mv build/bundle/bin/main build/bundle/bin/server
 
 # Add a fallback for the copy of possibly missing directories.
 RUN mkdir -p config web migrations
@@ -52,4 +51,4 @@ EXPOSE 8081
 EXPOSE 8082
 
 # Use Render's external hostname automatically when public host is unset.
-ENTRYPOINT ["/bin/sh", "-c", "chmod +x /app/bin/server; if [ -z \"$SERVERPOD_API_SERVER_PUBLIC_HOST\" ] && [ -n \"$RENDER_EXTERNAL_HOSTNAME\" ]; then export SERVERPOD_API_SERVER_PUBLIC_HOST=\"$RENDER_EXTERNAL_HOSTNAME\"; fi; exec /app/bin/server --mode=\"$runmode\" --server-id=\"$serverid\" --logging=\"$logging\" --role=\"$role\""]
+ENTRYPOINT ["/bin/sh", "-c", "chmod +x /app/bin/main; if [ -z \"$SERVERPOD_API_SERVER_PUBLIC_HOST\" ] && [ -n \"$RENDER_EXTERNAL_HOSTNAME\" ]; then export SERVERPOD_API_SERVER_PUBLIC_HOST=\"$RENDER_EXTERNAL_HOSTNAME\"; fi; exec /app/bin/main --mode=\"$runmode\" --server-id=\"$serverid\" --logging=\"$logging\" --role=\"$role\""]
