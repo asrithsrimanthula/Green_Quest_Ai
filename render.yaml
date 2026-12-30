@@ -8,7 +8,7 @@ databases:
   - name: greenquest-db
     plan: free
     databaseName: yugmora1
-    user: postgres
+    user: greenquest
     postgresMajorVersion: '16'
 
 services:
