@@ -119,13 +119,13 @@ class _AuthScreenState extends State<AuthScreen> {
     if (text.contains('Failed to fetch') ||
         text.contains('ClientException') ||
         text.contains('SocketException')) {
-      return 'Unable to reach the GreenQuest AI server. Make sure the server is running on localhost:8085.';
+      return 'Unable to reach the GreenQuest AI server. Please check your connection and try again.';
     }
     return text.replaceFirst('Exception: ', '');
   }
 
   String _gmailNotConfiguredMessage(String feature) =>
-      'To use $feature, add your sender Gmail address and 16-character Google App Password to yugmora1_server/config/passwords.yaml (gmailSenderEmail & gmailAppPassword), then restart the server.';
+      '$feature requires Gmail SMTP to be configured on the server. Please ask the administrator to enable it or use password sign-in.';
 
   bool _validateEmailOnly() {
     final email = _emailCtrl.text.trim();

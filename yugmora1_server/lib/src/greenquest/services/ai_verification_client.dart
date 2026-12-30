@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -65,9 +66,18 @@ class AIVerificationClient {
     }
 
     // Attempt to call Python AI microservice with API key authentication.
-    final baseUrl = session.passwords['aiServiceUrl'] ?? defaultAiUrl;
+    final baseUrl = session.passwords['aiServiceUrl']?.trim().isNotEmpty == true
+        ? session.passwords['aiServiceUrl']!.trim()
+        : (Platform.environment['GREENQUEST_AI_URL']?.trim().isNotEmpty == true
+              ? Platform.environment['GREENQUEST_AI_URL']!.trim()
+              : defaultAiUrl);
     final apiKey =
-        session.passwords['aiServiceApiKey'] ?? 'greenquest-local-dev-key';
+        session.passwords['aiServiceApiKey']?.trim().isNotEmpty == true
+        ? session.passwords['aiServiceApiKey']!.trim()
+        : (Platform.environment['GREENQUEST_AI_API_KEY']?.trim().isNotEmpty ==
+                  true
+              ? Platform.environment['GREENQUEST_AI_API_KEY']!.trim()
+              : 'greenquest-local-dev-key');
 
     String perceptualHash = '';
     String? histogramJson;
