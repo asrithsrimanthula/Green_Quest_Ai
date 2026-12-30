@@ -25,8 +25,8 @@ RUN mv build/bundle/bin/main build/bundle/bin/server
 # Add a fallback for the copy of possibly missing directories.
 RUN mkdir -p config web migrations
 
-# Final stage
-FROM alpine:latest
+# Final stage (match Debian glibc runtime used by `dart build cli` & native assets)
+FROM dart:3.14.3
 WORKDIR /app
 
 # Environment variables
@@ -34,9 +34,6 @@ ENV runmode=production
 ENV serverid=default
 ENV logging=normal
 ENV role=monolith
-
-# Copy runtime dependencies
-COPY --from=build /runtime/ /
 
 # Copy compiled server executable and native libraries
 COPY --from=build /app/yugmora1_server/build/bundle/ ./
@@ -54,5 +51,5 @@ EXPOSE 8080
 EXPOSE 8081
 EXPOSE 8082
 
-# Define the entrypoint command
-ENTRYPOINT ./bin/server --mode=$runmode --server-id=$serverid --logging=$logging --role=$role
+# Use Render's external hostname automatically when public host is unset.
+ENTRYPOINT ["/bin/sh", "-c", "chmod +x /app/bin/server; if [ -z \"$SERVERPOD_API_SERVER_PUBLIC_HOST\" ] && [ -n \"$RENDER_EXTERNAL_HOSTNAME\" ]; then export SERVERPOD_API_SERVER_PUBLIC_HOST=\"$RENDER_EXTERNAL_HOSTNAME\"; fi; exec /app/bin/server --mode=\"$runmode\" --server-id=\"$serverid\" --logging=\"$logging\" --role=\"$role\""]

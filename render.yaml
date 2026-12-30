@@ -19,9 +19,6 @@ services:
     plan: free
     dockerfilePath: yugmora1_server/Dockerfile
     dockerContext: .
-    dockerCommand: >-
-      /bin/sh -c 'export SERVERPOD_API_SERVER_PUBLIC_HOST="${SERVERPOD_API_SERVER_PUBLIC_HOST:-$RENDER_EXTERNAL_HOSTNAME}";
-      exec ./bin/server --mode=$runmode --server-id=$serverid --logging=$logging --role=$role'
     envVars:
       - key: PORT
         value: '8080'
