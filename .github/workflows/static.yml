@@ -33,9 +33,14 @@ jobs:
         working-directory: yugmora1_flutter
         run: flutter pub get
 
+      - name: Configure live backend URL
+        working-directory: yugmora1_flutter
+        run: |
+          printf '{\n  "apiUrl": "https://greenquest-api-b7q8.onrender.com/"\n}\n' > assets/config.json
+
       - name: Build Flutter website
         working-directory: yugmora1_flutter
-        run: flutter build web --release --base-href /Green_Quest_Ai/
+        run: flutter build web --release --base-href /Green_Quest_Ai/ --dart-define=SERVER_URL=https://greenquest-api-b7q8.onrender.com/
 
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
